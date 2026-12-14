@@ -13,8 +13,8 @@ export default function TournamentsAdminPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   const [manageTournament, setManageTournament] = useState<AdminTournament | null>(null);
-  const [nextStatus, setNextStatus] = useState<TournamentStatus>('OPEN_FOR_REGISTRATION');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -55,20 +55,20 @@ export default function TournamentsAdminPage() {
 
   const openManage = (t: AdminTournament) => {
     setManageTournament(t);
-    setNextStatus(t.tournamentStatus);
+    setConfirmSuspend(false);
     setConfirmDelete(false);
   };
 
-  const handleSaveStatus = async () => {
+  const handleSuspend = async () => {
     if (!manageTournament) return;
     setSubmitting(true);
     try {
-      await tournamentAdminApi.updateTournamentStatus(manageTournament.id, nextStatus);
-      showToast(`Status updated to ${nextStatus.replace(/_/g, ' ')}`);
+      await tournamentAdminApi.suspendTournament(manageTournament.id);
+      showToast(`"${manageTournament.tournamentName}" suspended`);
       setManageTournament(null);
       await loadData();
-    } catch {
-      showToast('Failed to update tournament status');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to suspend tournament');
     } finally {
       setSubmitting(false);
     }
@@ -118,7 +118,7 @@ export default function TournamentsAdminPage() {
       case 'REGISTRATION_CLOSED':
         return { label: 'Closed', color: 'text-[#64748B]' };
       case 'CANCELLED':
-        return { label: 'Cancelled', color: 'text-rose-600' };
+        return { label: 'Suspended', color: 'text-rose-600' };
       default:
         return { label: 'Draft', color: 'text-[#64748B]' };
     }
@@ -160,7 +160,7 @@ export default function TournamentsAdminPage() {
           <option value="ONGOING">Ongoing</option>
           <option value="COMPLETED">Completed</option>
           <option value="REGISTRATION_CLOSED">Closed</option>
-          <option value="CANCELLED">Cancelled</option>
+          <option value="CANCELLED">Suspended</option>
         </select>
       </div>
 
@@ -291,22 +291,18 @@ export default function TournamentsAdminPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-                Tournament status
-              </label>
-              <select
-                value={nextStatus}
-                onChange={(e) => setNextStatus(e.target.value as TournamentStatus)}
-                className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs font-medium text-[#0F172A]"
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="OPEN_FOR_REGISTRATION">Open for Registration</option>
-                <option value="REGISTRATION_CLOSED">Registration Closed</option>
-                <option value="ONGOING">Ongoing</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+            <div className="rounded-lg border border-[#EEF1F5] bg-[#F8FAFC] p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#334155]">
+                  Current status
+                </span>
+                <span className={`text-xs font-semibold ${formatStatus(manageTournament.tournamentStatus).color}`}>
+                  {formatStatus(manageTournament.tournamentStatus).label}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                Tournament lifecycle updates (opening registration, starting, and completing events) are managed exclusively by the tournament organizer. Platform admins may suspend or remove an event.
+              </p>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-[#EEF1F5]">
@@ -335,16 +331,31 @@ export default function TournamentsAdminPage() {
                   onClick={() => setManageTournament(null)}
                   className="rounded-lg border border-[#E2E6EC] px-4 py-2 text-xs font-semibold text-[#334155]"
                 >
-                  Cancel
+                  Close
                 </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleSaveStatus}
-                  className="rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
-                >
-                  {submitting ? 'Saving…' : 'Save changes'}
-                </button>
+                {manageTournament.tournamentStatus === 'CANCELLED' ? (
+                  <span className="rounded-lg bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-500">
+                    Event suspended
+                  </span>
+                ) : !confirmSuspend ? (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setConfirmSuspend(true)}
+                    className="rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Suspend event
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleSuspend}
+                    className="rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    {submitting ? 'Suspending…' : 'Confirm suspend'}
+                  </button>
+                )}
               </div>
             </div>
           </div>
