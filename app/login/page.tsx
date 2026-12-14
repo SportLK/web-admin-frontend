@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
         throw new Error('This account does not have admin access.');
       }
       storeAdminSession(session.accessToken, session.refreshToken);
-      router.replace('/tournaments');
+      router.replace('/');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not sign in.');
     } finally {
@@ -41,29 +41,29 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-5">
-      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center bg-[#F7F8FA] px-5">
+      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-[#EAEDF1] bg-white p-8 shadow-xs">
         <div className="flex items-center gap-3.5 mb-2">
-          <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-white border border-[#EAEDF1] overflow-hidden flex items-center justify-center shrink-0">
             <img src="/logo.jpeg" alt="SportLK" className="w-full h-full object-contain" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">SportLK</h1>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Admin Console</p>
+            <h1 className="text-lg font-bold text-[#0F172A] tracking-tight">SportLK</h1>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#4D7C0F]">Administration</p>
           </div>
         </div>
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Sign in to your account</h2>
-          <p className="mt-1 text-sm text-slate-500">Enter your credentials to access the administration dashboard.</p>
+          <h2 className="text-xl font-bold text-[#0F172A]">Sign in to workspace</h2>
+          <p className="mt-1 text-sm text-[#64748B]">Enter your administrator credentials to continue.</p>
         </div>
-        <label className="block text-sm font-medium text-slate-700">Email
-          <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        <label className="block text-xs font-semibold uppercase tracking-wide text-[#475569]">Email
+          <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10 focus:border-[#111A2B]" />
         </label>
-        <label className="block text-sm font-medium text-slate-700">Password
-          <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        <label className="block text-xs font-semibold uppercase tracking-wide text-[#475569]">Password
+          <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10 focus:border-[#111A2B]" />
         </label>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={busy} className="admin-login-submit">
+        {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+        <button type="submit" disabled={busy} className="w-full rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white transition-colors">
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

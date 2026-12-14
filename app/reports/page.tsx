@@ -1,487 +1,346 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
-import { ReportReviewModal } from '@/components/ReportReviewModal';
-import { SuspendTeamModal } from '@/components/SuspendTeamModal';
-import { TeamReport, Team } from '@/data/mockData';
 import { adminApi } from '@/services/adminApi';
-import {
-  Flag,
-  AlertTriangle,
-  CheckCircle,
-  Clock,
-  Download,
-  Filter,
-  BarChart3,
-  ShieldAlert,
-  FileSpreadsheet,
-  RefreshCw,
-} from 'lucide-react';
+import { tournamentAdminApi } from '@/services/tournamentAdminApi';
+import { platformAdminApi } from '@/services/platformAdminApi';
+import { X } from 'lucide-react';
+
+interface UnifiedReport {
+  uid: string;
+  source: 'PLATFORM' | 'TEAM' | 'TOURNAMENT';
+  rawId: string;
+  title: string;
+  subtitle: string;
+  reason: string;
+  details: string;
+  receivedAt: string;
+  statusLabel: 'Open' | 'In Review' | 'Resolved' | 'Dismissed';
+  notes?: string | null;
+}
 
 export default function ReportsPage() {
-  const [reports, setReports] = useState<TeamReport[]>([]);
-  const [selectedReport, setSelectedReport] = useState<TeamReport | null>(null);
-  const [suspensionTargetTeam, setSuspensionTargetTeam] = useState<Team | null>(null);
-  const [activeTab, setActiveTab] = useState<'reports' | 'analytics'>('reports');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [draftReport, setDraftReport] = useState({ teamId: '', reason: 'OTHER', details: '', severity: 'MEDIUM' });
-  const [savingReport, setSavingReport] = useState(false);
-  const [formError, setFormError] = useState('');
-  const [analytics, setAnalytics] = useState<{ avgSquadSize: string; complianceRate: number; totalTeams: number; activeTeams: number; totalReports: number; openReports: number } | null>(null);
+  const [reports, setReports] = useState<UnifiedReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedReport, setSelectedReport] = useState<UnifiedReport | null>(null);
+  const [nextDecision, setNextDecision] = useState<'RESOLVED' | 'DISMISSED' | 'IN_REVIEW'>('RESOLVED');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Real-time synchronization state
-  const [isLiveConnected, setIsLiveConnected] = useState(false);
-  const [lastSynced, setLastSynced] = useState<Date | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3500);
+  };
 
-  // Fetch real-time reports data
-  const fetchLiveReports = useCallback(async (silent = false) => {
-    if (!silent) setIsSyncing(true);
+  const fetchAllReports = useCallback(async () => {
     try {
-      const data = await adminApi.getReports();
-      setReports(Array.isArray(data) ? data : []);
-      setIsLiveConnected(true);
-      setLastSynced(new Date());
+      const [platformRows, teamRows, tournamentRows] = await Promise.all([
+        platformAdminApi.getPlatformReports().catch(() => []),
+        adminApi.getReports().catch(() => []),
+        tournamentAdminApi.getReports().catch(() => []),
+      ]);
+
+      const merged: UnifiedReport[] = [];
+
+      for (const r of platformRows || []) {
+        merged.push({
+          uid: `PLATFORM-${r.id}`,
+          source: 'PLATFORM',
+          rawId: r.id,
+          title:
+            r.targetType === 'post'
+              ? 'Reported community post'
+              : r.targetType === 'community'
+              ? 'Reported community'
+              : 'Reported member account',
+          subtitle: `${r.targetType.charAt(0).toUpperCase() + r.targetType.slice(1)} · Report #${String(
+            r.id,
+          ).slice(0, 6)}`,
+          reason: r.reason,
+          details: r.reason,
+          receivedAt: r.createdAt,
+          statusLabel:
+            r.status === 'resolved'
+              ? 'Resolved'
+              : r.status === 'dismissed'
+              ? 'Dismissed'
+              : r.status === 'reviewing'
+              ? 'In Review'
+              : 'Open',
+          notes: r.moderatorNote,
+        });
+      }
+
+      for (const r of teamRows || []) {
+        merged.push({
+          uid: `TEAM-${r.id}`,
+          source: 'TEAM',
+          rawId: r.id,
+          title: r.teamName || 'Team report',
+          subtitle: `Team · Report #${r.reportNumber}`,
+          reason: String(r.reason).replace(/_/g, ' '),
+          details: r.details || '',
+          receivedAt: r.receivedDate,
+          statusLabel: r.status,
+          notes: r.resolutionNotes,
+        });
+      }
+
+      for (const r of tournamentRows || []) {
+        merged.push({
+          uid: `TOURNAMENT-${r.id}`,
+          source: 'TOURNAMENT',
+          rawId: String(r.id),
+          title: r.tournament?.tournamentName || 'Tournament dispute',
+          subtitle: `Tournament · Report #${r.reportNumber}`,
+          reason: String(r.reason).replace(/_/g, ' '),
+          details: r.description || '',
+          receivedAt: r.createdAt,
+          statusLabel:
+            r.status === 'RESOLVED'
+              ? 'Resolved'
+              : r.status === 'DISMISSED'
+              ? 'Dismissed'
+              : r.status === 'INVESTIGATING'
+              ? 'In Review'
+              : 'Open',
+          notes: r.adminResolutionNotes,
+        });
+      }
+
+      merged.sort(
+        (a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime(),
+      );
+      setReports(merged);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAllReports();
+  }, [fetchAllReports]);
+
+  const formatDate = (iso: string) => {
+    try {
+      return new Date(iso).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
     } catch {
-      setIsLiveConnected(false);
-    } finally {
-      if (!silent) setIsSyncing(false);
+      return iso?.slice(0, 10) || '—';
     }
-  }, []);
+  };
 
-  // Real-time polling every 8 seconds
-  useEffect(() => {
-    fetchLiveReports();
-    const interval = setInterval(() => {
-      fetchLiveReports(true);
-    }, 8000);
-    return () => clearInterval(interval);
-  }, [fetchLiveReports]);
+  const handleOpenReview = (r: UnifiedReport) => {
+    setSelectedReport(r);
+    setNotes(r.notes || '');
+    setNextDecision(r.statusLabel === 'Dismissed' ? 'DISMISSED' : 'RESOLVED');
+  };
 
-  useEffect(() => {
-    adminApi.getTeams().then(setTeams).catch(() => setTeams([]));
-    adminApi.getAnalytics().then(setAnalytics).catch(() => setAnalytics(null));
-  }, []);
-
-  // Metrics
-  const openReports = reports.filter((r) => r.status === 'Open').length;
-  const inReviewReports = reports.filter((r) => r.status === 'In Review').length;
-  const resolvedReports = reports.filter((r) => r.status === 'Resolved').length;
-
-  const handleResolveReport = async (
-    reportId: string,
-    status: TeamReport['status'],
-    notes: string
-  ) => {
-    // Optimistic update
-    setReports((prev) =>
-      prev.map((r) =>
-        r.id === reportId
-          ? {
-              ...r,
-              status,
-              resolutionNotes: notes,
-            }
-          : r
-      )
-    );
-
+  const handleSaveDecision = async () => {
+    if (!selectedReport) return;
+    setSubmitting(true);
     try {
-      const statusEnum =
-        status === 'Resolved'
-          ? 'RESOLVED'
-          : status === 'Dismissed'
-          ? 'DISMISSED'
-          : 'IN_REVIEW';
-      await adminApi.updateReport(reportId, { status: statusEnum, resolutionNotes: notes });
+      if (selectedReport.source === 'PLATFORM') {
+        const mapped =
+          nextDecision === 'RESOLVED'
+            ? 'resolved'
+            : nextDecision === 'DISMISSED'
+            ? 'dismissed'
+            : 'reviewing';
+        await platformAdminApi.updatePlatformReport(selectedReport.rawId, {
+          status: mapped,
+          moderatorNote: notes,
+        });
+      } else if (selectedReport.source === 'TEAM') {
+        await adminApi.updateReport(selectedReport.rawId, {
+          status: nextDecision,
+          resolutionNotes: notes,
+        });
+      } else {
+        const mapped =
+          nextDecision === 'RESOLVED'
+            ? 'RESOLVED'
+            : nextDecision === 'DISMISSED'
+            ? 'DISMISSED'
+            : 'INVESTIGATING';
+        await tournamentAdminApi.resolveReport(selectedReport.rawId, notes, mapped);
+      }
+
+      showToast('Report status updated');
+      setSelectedReport(null);
+      await fetchAllReports();
     } catch (err) {
-      console.error('Failed to update report on backend:', err);
-      await fetchLiveReports(true);
-      alert(err instanceof Error ? err.message : 'Could not update this report.');
-    }
-  };
-
-  const handleTriggerTeamSuspension = (teamId: string) => {
-    adminApi.getTeamDetail(teamId).then(setSuspensionTargetTeam).catch((error) => alert(error instanceof Error ? error.message : 'Could not load team details.'));
-  };
-
-  const handleExportCSV = () => {
-    const headers = ['Report ID', 'Team', 'Reason', 'Received Date', 'Status', 'Severity'];
-    const rows = reports.map((r) => [
-      r.reportNumber,
-      r.teamName,
-      r.reason,
-      r.receivedDate,
-      r.status,
-      r.severity,
-    ]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SportLK_Team_Reports_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const handleCreateReport = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSavingReport(true);
-    setFormError('');
-    try {
-      await adminApi.createReport(draftReport);
-      setCreateOpen(false);
-      setDraftReport({ teamId: '', reason: 'OTHER', details: '', severity: 'MEDIUM' });
-      await fetchLiveReports(true);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Could not create the report.');
+      showToast(err instanceof Error ? err.message : 'Failed to update report');
     } finally {
-      setSavingReport(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <>
-      <AdminShell breadcrumbs={[{ label: 'Reports' }]}>
-        {/* Page Heading matching Figma 09 / Reports */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-                Reports & moderation
-              </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Review concerns across posts, teams and tournaments
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button type="button" onClick={() => setCreateOpen(true)} className="rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
-                Add report
-              </button>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                  isLiveConnected
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'
-                  }`}
-                />
-                {isLiveConnected ? 'Real-Time Sync' : 'Live Sync Ready'}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => fetchLiveReports(false)}
-                disabled={isSyncing}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-zinc-700 hover:bg-gray-50 shadow-2xs transition-colors disabled:opacity-50"
-                title="Refresh real-time data"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 text-zinc-500 ${isSyncing ? 'animate-spin text-lime-600' : ''}`}
-                />
-                <span>Sync Now</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="px-3.5 py-1.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-zinc-800 hover:bg-gray-50 shadow-2xs flex items-center gap-2 transition-colors"
-              >
-                <Download className="w-3.5 h-3.5 text-gray-500" />
-                Export Reports CSV
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-2xs">
-              <span className="text-xs font-medium text-gray-500 block">Total Team Reports</span>
-              <span className="text-2xl font-extrabold text-zinc-900 mt-1 block">
-                {reports.length}
-              </span>
-            </div>
-            <div className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-2xs">
-              <span className="text-xs font-medium text-gray-500 block">Open Inquiries</span>
-              <span className="text-2xl font-extrabold text-amber-600 mt-1 block">
-                {openReports}
-              </span>
-            </div>
-            <div className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-2xs">
-              <span className="text-xs font-medium text-gray-500 block">Under Review</span>
-              <span className="text-2xl font-extrabold text-blue-600 mt-1 block">
-                {inReviewReports}
-              </span>
-            </div>
-            <div className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-2xs">
-              <span className="text-xs font-medium text-gray-500 block">Resolved / Closed</span>
-              <span className="text-2xl font-extrabold text-emerald-600 mt-1 block">
-                {resolvedReports}
-              </span>
-            </div>
-          </div>
-
-          {/* Tab Selector */}
-          <div className="border-b border-gray-200 flex gap-6 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab('reports')}
-              className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
-                activeTab === 'reports'
-                  ? 'border-zinc-900 text-zinc-900'
-                  : 'border-transparent text-gray-400 hover:text-zinc-600'
-              }`}
-            >
-              <Flag className="w-3.5 h-3.5" />
-              Team Moderation Queue
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('analytics')}
-              className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
-                activeTab === 'analytics'
-                  ? 'border-zinc-900 text-zinc-900'
-                  : 'border-transparent text-gray-400 hover:text-zinc-600'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              Team Analytics & Activity Summary
-            </button>
-          </div>
-
-          {activeTab === 'reports' ? (
-            /* Reports Table matching Figma 09 / Reports */
-            <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-gray-50/60 border-b border-gray-200/80 text-gray-400 font-bold uppercase text-[10px] tracking-wider">
-                      <th className="py-4 px-6">REPORTED ITEM</th>
-                      <th className="py-4 px-6">REASON</th>
-                      <th className="py-4 px-6">RECEIVED</th>
-                      <th className="py-4 px-6">STATUS</th>
-                      <th className="py-4 px-6 text-right">ACTION</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {reports.map((report) => (
-                      <tr key={report.id} className="hover:bg-gray-50/60 transition-colors group">
-                        {/* Reported Item */}
-                        <td className="py-4 px-6">
-                          <div>
-                            <span className="font-bold text-zinc-900 block text-xs group-hover:text-black">
-                              {report.teamName}
-                            </span>
-                            <span className="text-[11px] text-gray-400 mt-0.5 block">
-                              Team · Report #{report.reportNumber}
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* Reason */}
-                        <td className="py-4 px-6">
-                          <span className="text-zinc-700 font-medium text-xs">
-                            {report.reason}
-                          </span>
-                        </td>
-
-                        {/* Received */}
-                        <td className="py-4 px-6 text-gray-500 font-medium text-xs">
-                          {report.receivedDate}
-                        </td>
-
-                        {/* Status matching Figma styling */}
-                        <td className="py-4 px-6">
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                              report.status === 'Open'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : report.status === 'In Review'
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                : report.status === 'Resolved'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-gray-100 text-gray-600 border border-gray-200'
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                report.status === 'Open'
-                                  ? 'bg-amber-500'
-                                  : report.status === 'In Review'
-                                  ? 'bg-blue-500'
-                                  : report.status === 'Resolved'
-                                  ? 'bg-emerald-500'
-                                  : 'bg-gray-400'
-                              }`}
-                            />
-                            {report.status}
-                          </span>
-                        </td>
-
-                        {/* Action matching Figma "Review" button */}
-                        <td className="py-4 px-6 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedReport(report)}
-                            className="px-3.5 py-1.5 rounded-xl border border-gray-200 text-zinc-800 hover:bg-gray-100 hover:border-gray-300 font-semibold text-xs transition-colors shadow-2xs"
-                          >
-                            Review
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="p-4 px-6 border-t border-gray-100 bg-gray-50/40 flex items-center justify-between text-xs text-gray-500">
-                <span>Team Concerns & Dispute Moderation</span>
-                <span className="text-[11px] text-gray-400">Total {reports.length} records</span>
-              </div>
-            </div>
-          ) : (
-            /* Team Analytics & Performance Summary */
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-2xs">
-                  <h3 className="text-sm font-bold text-zinc-900 mb-1">Squad Roster Compliance</h3>
-                  <p className="text-xs text-gray-500 mb-4">
-                    Average registered players per active squad
-                  </p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-zinc-900">{analytics?.avgSquadSize ?? '—'}</span>
-                    <span className="text-xs text-emerald-600 font-semibold">
-                      Within 5-15 rule
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
-                    <div className="bg-[#D7FB38] h-full rounded-full" style={{ width: '85%' }} />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-2xs">
-                  <h3 className="text-sm font-bold text-zinc-900 mb-1">Platform Standing</h3>
-                  <p className="text-xs text-gray-500 mb-4">{analytics ? `${analytics.activeTeams} of ${analytics.totalTeams} teams currently active` : 'Loading team standing'}</p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-emerald-600">{analytics ? `${analytics.complianceRate}%` : '—'}</span>
-                    <span className="text-xs text-gray-400">Active status</span>
-                  </div>
-                  <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
-                    <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${analytics?.complianceRate ?? 0}%` }} />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-2xs">
-                  <h3 className="text-sm font-bold text-zinc-900 mb-1">Challenge Dispute Rate</h3>
-                  <p className="text-xs text-gray-500 mb-4">
-                    Open moderation reports per team
-                  </p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-zinc-900">{analytics && analytics.totalTeams > 0 ? (analytics.openReports / analytics.totalTeams).toFixed(2) : '—'}</span>
-                    <span className="text-xs text-emerald-600 font-semibold">Current rate</span>
-                  </div>
-                  <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
-                    <div className="bg-lime-400 h-full rounded-full" style={{ width: `${analytics && analytics.totalReports ? Math.min(100, (analytics.openReports / analytics.totalReports) * 100) : 0}%` }} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Summary Breakdown */}
-              <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-2xs">
-                <h3 className="text-base font-bold text-zinc-900 mb-4">
-                  Disciplinary & Suspension Summary Log
-                </h3>
-                <div className="space-y-3">
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <ShieldAlert className="w-5 h-5 text-rose-500" />
-                      <div>
-                        <span className="font-bold text-zinc-900 block">
-                          Moratuwa Ballers — Suspended
-                        </span>
-                        <span className="text-gray-400">
-                          Ineligible player fielded during Western Cup • 30 Days Duration
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-mono font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
-                      Active Suspension
-                    </span>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle className="w-5 h-5 text-emerald-500" />
-                      <div>
-                        <span className="font-bold text-zinc-900 block">
-                          Negombo FC — Notice Issued
-                        </span>
-                        <span className="text-gray-400">
-                          Substitution protocol dispute resolved with team manager
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                      Resolved
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </AdminShell>
-
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={handleCreateReport} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
-            <div><h2 className="text-lg font-bold text-zinc-900">Create team report</h2><p className="mt-1 text-sm text-gray-500">This report will be saved to the moderation database under your admin account.</p></div>
-            <label className="block text-sm font-medium text-zinc-700">Team
-              <select required value={draftReport.teamId} onChange={(e) => setDraftReport({ ...draftReport, teamId: e.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-zinc-900">
-                <option value="">Choose a team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-zinc-700">Reason
-              <select value={draftReport.reason} onChange={(e) => setDraftReport({ ...draftReport, reason: e.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-zinc-900">
-                <option value="OTHER">Other concern</option><option value="MISLEADING_INFORMATION">Misleading information</option><option value="ROSTER_ELIGIBILITY_DISPUTE">Roster eligibility dispute</option><option value="UNSPORTSMANLIKE_CONDUCT">Unsportsmanlike conduct</option><option value="INACTIVE_FORFEIT">Inactive / forfeit</option><option value="HARASSMENT">Harassment</option>
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-zinc-700">Details<textarea required minLength={5} value={draftReport.details} onChange={(e) => setDraftReport({ ...draftReport, details: e.target.value })} rows={4} className="mt-1 w-full rounded-lg border border-gray-300 p-2.5 text-sm text-zinc-900" /></label>
-            <label className="block text-sm font-medium text-zinc-700">Severity<select value={draftReport.severity} onChange={(e) => setDraftReport({ ...draftReport, severity: e.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-zinc-900"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
-            {formError && <p role="alert" className="text-sm text-rose-700">{formError}</p>}
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-zinc-800">Cancel</button><button disabled={savingReport || teams.length === 0} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingReport ? 'Saving…' : 'Create report'}</button></div>
-          </form>
+    <AdminShell breadcrumbs={[{ label: 'Reports' }]}>
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#111A2B] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+          {toast}
         </div>
       )}
 
-      {/* Modals */}
-      <ReportReviewModal
-        report={selectedReport}
-        onClose={() => setSelectedReport(null)}
-        onResolveReport={handleResolveReport}
-        onTriggerTeamSuspension={handleTriggerTeamSuspension}
-      />
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+          Reports &amp; moderation
+        </h1>
+        <p className="text-sm text-[#64748B] mt-1">
+          Review concerns across posts, teams and tournaments.
+        </p>
+      </div>
 
-      <SuspendTeamModal
-        team={suspensionTargetTeam}
-        onClose={() => setSuspensionTargetTeam(null)}
-        onConfirmSuspension={(teamId, reason, duration, notes) => {
-          handleResolveReport(
-            selectedReport?.id || '',
-            'Resolved',
-            `Team suspended: ${reason} (${duration})`
-          );
-          setSuspensionTargetTeam(null);
-        }}
-      />
-    </>
+      <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#EAEDF1] text-[10.5px] font-semibold uppercase tracking-wider text-[#8A94A6]">
+                <th className="px-6 py-3.5">REPORTED ITEM</th>
+                <th className="px-6 py-3.5">REASON</th>
+                <th className="px-6 py-3.5">RECEIVED</th>
+                <th className="px-6 py-3.5">STATUS</th>
+                <th className="px-6 py-3.5 text-right">ACTION</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1F5] text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                    Loading reports…
+                  </td>
+                </tr>
+              ) : reports.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                    No moderation reports filed.
+                  </td>
+                </tr>
+              ) : (
+                reports.map((r) => {
+                  const statusColor =
+                    r.statusLabel === 'Resolved'
+                      ? 'text-[#4D7C0F]'
+                      : r.statusLabel === 'Dismissed'
+                      ? 'text-[#64748B]'
+                      : 'text-[#B45309]';
+                  return (
+                    <tr key={r.uid} className="hover:bg-[#FAFBFD] transition-colors">
+                      <td className="px-6 py-4">
+                        <p className="font-semibold text-[#0F172A]">{r.title}</p>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">{r.subtitle}</p>
+                      </td>
+                      <td className="px-6 py-4 text-[#334155] capitalize">
+                        {r.reason.toLowerCase()}
+                      </td>
+                      <td className="px-6 py-4 text-[#334155]">{formatDate(r.receivedAt)}</td>
+                      <td className={`px-6 py-4 font-semibold ${statusColor}`}>
+                        {r.statusLabel}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReview(r)}
+                          className="rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                        >
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Review Report Modal */}
+      {selectedReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-[#EAEDF1] bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#B45309]">
+                  {selectedReport.subtitle}
+                </p>
+                <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+                  {selectedReport.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedReport(null)}
+                className="p-1 rounded-md text-[#64748B] hover:bg-[#F3F5F8]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg bg-[#F8FAFC] border border-[#EEF1F5] p-3.5 text-xs space-y-1 text-[#334155]">
+              <p className="font-semibold text-[#0F172A] capitalize">
+                Reason: {selectedReport.reason.toLowerCase()}
+              </p>
+              {selectedReport.details && selectedReport.details !== selectedReport.reason && (
+                <p>{selectedReport.details}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                Decision
+              </label>
+              <select
+                value={nextDecision}
+                onChange={(e) => setNextDecision(e.target.value as any)}
+                className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs text-[#0F172A]"
+              >
+                <option value="IN_REVIEW">Keep under review</option>
+                <option value="RESOLVED">Resolve report</option>
+                <option value="DISMISSED">Dismiss report</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                Moderator notes
+              </label>
+              <textarea
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Include context and reason for this moderation action..."
+                className="w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#EEF1F5]">
+              <button
+                type="button"
+                onClick={() => setSelectedReport(null)}
+                className="rounded-lg border border-[#E2E6EC] px-4 py-2 text-xs font-semibold text-[#334155]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSaveDecision}
+                className="rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+              >
+                {submitting ? 'Saving…' : 'Save decision'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminShell>
   );
 }
