@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, MapPin, Zap, Car, ShowerHead, AlertCircle, Loader2 } from 'lucide-react';
 import { Venue, CreateVenueDto, SportType } from '../../types';
+import { VenueMapPicker } from './VenueMapPicker';
 
 interface VenueModalProps {
   isOpen: boolean;
@@ -178,7 +179,7 @@ export const VenueModal: React.FC<VenueModalProps> = ({
               {initialData ? 'Edit Sports Ground' : 'Add New Sports Ground'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Configures spatial GPS location & facilities for tournament scheduling
+              Add ground address, interactive map pin location, and sports facilities for tournament organizers
             </p>
           </div>
           <button
@@ -299,13 +300,32 @@ export const VenueModal: React.FC<VenueModalProps> = ({
             </div>
           </div>
 
-          {/* Spatial Coordinates (MySQL POINT SRID 4326) */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-2.5">
-              <MapPin className="w-4 h-4 text-emerald-600" />
-              <span>Spatial GPS Coordinates (Used for Mobile Nearby Radius Search)</span>
+          {/* Interactive Map Location & Coordinates */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <MapPin className="w-4 h-4 text-emerald-600" />
+                <span>Venue Map Location & GPS Pin</span>
+              </div>
+              <span className="text-[10px] font-mono font-bold text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                {latitude}, {longitude}
+              </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+            <VenueMapPicker
+              latitude={parseFloat(latitude) || 6.9038}
+              longitude={parseFloat(longitude) || 79.8631}
+              onChangeCoordinates={(lat, lng, hint) => {
+                setLatitude(lat.toString());
+                setLongitude(lng.toString());
+                if (hint?.addressLine && !addressLine.trim()) setAddressLine(hint.addressLine);
+                if (hint?.city) setCity(hint.city);
+                if (hint?.district) setDistrict(hint.district);
+                if (hint?.province) setProvince(hint.province);
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 mb-1">Latitude (° N)</label>
                 <input
@@ -338,9 +358,18 @@ export const VenueModal: React.FC<VenueModalProps> = ({
               Sports Facilities Supported
             </label>
             <div className="flex flex-wrap gap-2">
-              {(['CRICKET', 'FUTSAL', 'BADMINTON', 'BASKETBALL'] as SportType[]).map((sport) => {
+              {(['CRICKET', 'FOOTBALL', 'FUTSAL', 'BADMINTON', 'BASKETBALL', 'VOLLEYBALL'] as SportType[]).map((sport) => {
                 const isSelected = selectedSports.includes(sport);
-                const emoji = sport === 'CRICKET' ? '🏏' : sport === 'FUTSAL' ? '⚽' : sport === 'BADMINTON' ? '🏸' : '🏀';
+                const emoji =
+                  sport === 'CRICKET'
+                    ? '🏏'
+                    : sport === 'FOOTBALL' || sport === 'FUTSAL'
+                    ? '⚽'
+                    : sport === 'BADMINTON'
+                    ? '🏸'
+                    : sport === 'BASKETBALL'
+                    ? '🏀'
+                    : '🏐';
                 return (
                   <button
                     key={sport}

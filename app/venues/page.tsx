@@ -68,7 +68,7 @@ export default function VenuesPage() {
   // 2. Create venue
   const handleCreateVenue = async (payload: CreateVenueDto) => {
     await venuesApi.create(payload);
-    showToast(`Venue "${payload.venueName}" created successfully in MySQL!`);
+    showToast(`Venue "${payload.venueName}" created and ready for organizers!`);
     await fetchVenues();
   };
 
@@ -141,7 +141,7 @@ export default function VenuesPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Venues & facility management</h1>
             <p className="text-sm text-gray-500 mt-1">
-              Manage sports grounds, GPS spatial coordinates, hourly rates, and facilities.
+              Manage sports grounds, interactive map locations, hourly rates, and facilities for tournament organizers.
             </p>
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function VenuesPage() {
           <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Active in Catalog</p>
             <p className="text-2xl font-black text-emerald-600 mt-1">{activeCount}</p>
-            <p className="text-xs text-slate-500 mt-1">Discoverable by mobile players & organizers</p>
+            <p className="text-xs text-slate-500 mt-1">Available for tournament organizers to select</p>
           </div>
 
           <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
@@ -221,9 +221,11 @@ export default function VenuesPage() {
             >
               <option value="ALL">All Sports</option>
               <option value="CRICKET">🏏 Cricket</option>
+              <option value="FOOTBALL">⚽ Football</option>
               <option value="FUTSAL">⚽ Futsal</option>
               <option value="BADMINTON">🏸 Badminton</option>
               <option value="BASKETBALL">🏀 Basketball</option>
+              <option value="VOLLEYBALL">🏐 Volleyball</option>
             </select>
 
             <select
@@ -253,7 +255,7 @@ export default function VenuesPage() {
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
               <h2 className="font-bold text-slate-900 text-base">Registered Sports Grounds</h2>
-              <p className="text-xs text-slate-400 font-medium">Real data from MySQL <code>venues</code> table</p>
+              <p className="text-xs text-slate-400 font-medium">Real data from database <code>venues</code> table</p>
             </div>
             <span className="text-xs text-slate-500 font-bold bg-slate-100 px-2.5 py-1 rounded-full">
               {filteredVenues.length} {filteredVenues.length === 1 ? 'ground' : 'grounds'}
@@ -264,7 +266,7 @@ export default function VenuesPage() {
             <div className="p-16 text-center">
               <RefreshCw className="w-8 h-8 text-emerald-500 animate-spin mx-auto mb-3" />
               <p className="text-sm font-bold text-slate-700">Loading venues from backend...</p>
-              <p className="text-xs text-slate-400 mt-1">Querying MySQL spatial coordinates & facilities</p>
+              <p className="text-xs text-slate-400 mt-1">Querying venue map locations & facilities</p>
             </div>
           ) : filteredVenues.length === 0 ? (
             /* Clean Empty State when no mock data is entered */
@@ -276,7 +278,7 @@ export default function VenuesPage() {
                 No sports grounds registered yet
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed mb-6">
-                No grounds were found in your MySQL database. Click the button below to add your first ground with GPS coordinates and facilities.
+                No grounds were found in your database yet. Click below to add your first ground with an interactive map pin and facilities.
               </p>
               <button
                 onClick={() => setIsAddModalOpen(true)}
@@ -293,7 +295,7 @@ export default function VenuesPage() {
                   <tr>
                     <th className="px-6 py-3.5">Venue Name</th>
                     <th className="px-6 py-3.5">Location</th>
-                    <th className="px-6 py-3.5">Spatial GPS</th>
+                    <th className="px-6 py-3.5">Map Location</th>
                     <th className="px-6 py-3.5">Sports & Facilities</th>
                     <th className="px-6 py-3.5">Hourly Rate</th>
                     <th className="px-6 py-3.5">Status</th>
@@ -323,11 +325,23 @@ export default function VenuesPage() {
                           <p className="text-[11px] text-slate-500 truncate max-w-xs">{v.addressLine}</p>
                         </td>
 
-                        {/* GPS Coordinates */}
+                        {/* Map Location & GPS Coordinates */}
                         <td className="px-6 py-4">
-                          <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
-                            {Number(v.latitude).toFixed(4)}°, {Number(v.longitude).toFixed(4)}°
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
+                              {Number(v.latitude).toFixed(4)}°, {Number(v.longitude).toFixed(4)}°
+                            </span>
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${v.latitude},${v.longitude}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>View Map</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
                         </td>
 
                         {/* Facilities */}
