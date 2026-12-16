@@ -43,12 +43,12 @@ export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F8FA] px-5">
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-[#EAEDF1] bg-white p-8 shadow-xs">
-        <div className="flex items-center gap-3.5 mb-2">
-          <div className="w-11 h-11 rounded-xl bg-white border border-[#EAEDF1] overflow-hidden flex items-center justify-center shrink-0">
-            <img src="/logo.jpeg" alt="SportLK" className="w-full h-full object-contain" />
+        <div className="mb-2 flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EAEDF1] bg-white">
+            <img src="/logo.jpeg" alt="SportLK" className="h-full w-full object-contain" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-[#0F172A] tracking-tight">SportLK</h1>
+            <h1 className="text-lg font-bold tracking-tight text-[#0F172A]">SportLK</h1>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#4D7C0F]">Administration</p>
           </div>
         </div>
@@ -57,13 +57,13 @@ export default function AdminLoginPage() {
           <p className="mt-1 text-sm text-[#64748B]">Enter your administrator credentials to continue.</p>
         </div>
         <label className="block text-xs font-semibold uppercase tracking-wide text-[#475569]">Email
-          <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10 focus:border-[#111A2B]" />
+          <input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#111A2B] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10" />
         </label>
         <label className="block text-xs font-semibold uppercase tracking-wide text-[#475569]">Password
-          <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10 focus:border-[#111A2B]" />
+          <input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E2E6EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#111A2B] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10" />
         </label>
         {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-        <button type="submit" disabled={busy} className="w-full rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white transition-colors">
+        <button type="submit" disabled={busy} className="w-full rounded-lg bg-[#111A2B] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E293B] disabled:opacity-60">
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

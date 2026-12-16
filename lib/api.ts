@@ -1,6 +1,7 @@
 import { ADMIN_REFRESH_TOKEN_KEY, clearAdminSession, getAdminAccessToken, storeAdminSession } from './admin-auth';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1';
+const localApiHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? `http://${localApiHost}:3000/api/v1`;
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}, token = getAdminAccessToken()): Promise<T> {
   const send = async (accessToken?: string) => {
