@@ -17,6 +17,8 @@ Push-Location $Root
 try {
   Write-Host "==> Building web-admin-frontend with NEXT_PUBLIC_API_URL=$ApiUrl" -ForegroundColor Cyan
   $env:NEXT_PUBLIC_API_URL = $ApiUrl
+  # Set here so that a localhost address in .env.local does not end up in the build.
+  $env:NEXT_PUBLIC_WS_URL = ([uri]$ApiUrl).GetLeftPart("Authority")
   $env:STATIC_EXPORT = "true"
   if (Test-Path "out") { Remove-Item -Recurse -Force "out" }
   npm run build
@@ -41,6 +43,6 @@ try {
   Remove-Item $zip -ErrorAction SilentlyContinue
   Write-Host "==> Deployed! URL: https://$Branch.$AppId.amplifyapp.com" -ForegroundColor Green
 } finally {
-  Remove-Item Env:STATIC_EXPORT -ErrorAction SilentlyContinue
+  Remove-Item Env:STATIC_EXPORT, Env:NEXT_PUBLIC_API_URL, Env:NEXT_PUBLIC_WS_URL -ErrorAction SilentlyContinue
   Pop-Location
 }
