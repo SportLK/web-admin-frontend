@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, MapPin, Zap, Car, ShowerHead, AlertCircle, Loader2 } from 'lucide-react';
 import { Venue, CreateVenueDto, SportType } from '../../types';
+import { errorMessage as describeError } from '@/lib/api';
 import { VenueMapPicker } from './VenueMapPicker';
 
 interface VenueModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onSave: (data: CreateVenueDto) => Promise<void>;
   initialData?: Venue | null;
@@ -24,67 +24,34 @@ const GPS_PRESETS = [
 ];
 
 export const VenueModal: React.FC<VenueModalProps> = ({
-  isOpen,
   onClose,
   onSave,
   initialData,
 }) => {
-  const [venueName, setVenueName] = useState('');
-  const [addressLine, setAddressLine] = useState('');
-  const [city, setCity] = useState('Colombo');
-  const [district, setDistrict] = useState('Colombo');
-  const [province, setProvince] = useState('Western Province');
-  const [contactPhone, setContactPhone] = useState('');
-  const [latitude, setLatitude] = useState('6.9038');
-  const [longitude, setLongitude] = useState('79.8631');
-  const [hourlyBaseRate, setHourlyBaseRate] = useState('3500');
+  const facilities = initialData?.facilities ?? [];
+  const facilityHas = (key: 'hasFloodlights' | 'hasParking' | 'hasChangingRooms') =>
+    facilities.length === 0 ? !initialData : facilities.some((f) => f[key]);
+
+  const [venueName, setVenueName] = useState(initialData?.venueName ?? '');
+  const [addressLine, setAddressLine] = useState(initialData?.addressLine ?? '');
+  const [city, setCity] = useState(initialData?.city ?? 'Colombo');
+  const [district, setDistrict] = useState(initialData ? initialData.district ?? '' : 'Colombo');
+  const [province, setProvince] = useState(initialData ? initialData.province ?? '' : 'Western Province');
+  const [contactPhone, setContactPhone] = useState(initialData?.contactPhone ?? '');
+  const [latitude, setLatitude] = useState(String(initialData?.latitude ?? '6.9038'));
+  const [longitude, setLongitude] = useState(String(initialData?.longitude ?? '79.8631'));
+  const [hourlyBaseRate, setHourlyBaseRate] = useState(String(initialData?.hourlyBaseRate ?? '3500'));
 
   // Facilities
-  const [selectedSports, setSelectedSports] = useState<SportType[]>(['CRICKET']);
-  const [hasFloodlights, setHasFloodlights] = useState(true);
-  const [hasParking, setHasParking] = useState(true);
-  const [hasChangingRooms, setHasChangingRooms] = useState(true);
+  const [selectedSports, setSelectedSports] = useState<SportType[]>(
+    facilities.length > 0 ? facilities.map((f) => f.sportType) : ['CRICKET'],
+  );
+  const [hasFloodlights, setHasFloodlights] = useState(facilityHas('hasFloodlights'));
+  const [hasParking, setHasParking] = useState(facilityHas('hasParking'));
+  const [hasChangingRooms, setHasChangingRooms] = useState(facilityHas('hasChangingRooms'));
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (initialData) {
-      setVenueName(initialData.venueName || '');
-      setAddressLine(initialData.addressLine || '');
-      setCity(initialData.city || 'Colombo');
-      setDistrict(initialData.district || 'Colombo');
-      setProvince(initialData.province || 'Western Province');
-      setContactPhone(initialData.contactPhone || '');
-      setLatitude(initialData.latitude?.toString() || '6.9038');
-      setLongitude(initialData.longitude?.toString() || '79.8631');
-      setHourlyBaseRate(initialData.hourlyBaseRate?.toString() || '3500');
-
-      if (initialData.facilities && initialData.facilities.length > 0) {
-        setSelectedSports(initialData.facilities.map((f) => f.sportType));
-        setHasFloodlights(initialData.facilities.some((f) => f.hasFloodlights));
-        setHasParking(initialData.facilities.some((f) => f.hasParking));
-        setHasChangingRooms(initialData.facilities.some((f) => f.hasChangingRooms));
-      }
-    } else {
-      setVenueName('');
-      setAddressLine('');
-      setCity('Colombo');
-      setDistrict('Colombo');
-      setProvince('Western Province');
-      setContactPhone('');
-      setLatitude('6.9038');
-      setLongitude('79.8631');
-      setHourlyBaseRate('3500');
-      setSelectedSports(['CRICKET']);
-      setHasFloodlights(true);
-      setHasParking(true);
-      setHasChangingRooms(true);
-    }
-    setErrorMessage(null);
-  }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
 
   const handleApplyPreset = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const idx = parseInt(e.target.value, 10);
@@ -137,9 +104,14 @@ export const VenueModal: React.FC<VenueModalProps> = ({
       return;
     }
 
+    if (hourlyBaseRate.trim() && !(rateNum >= 0)) {
+      setErrorMessage('Hourly rate must be zero or more');
+      return;
+    }
+
     const facilitiesPayload = selectedSports.map((sport) => ({
       sportType: sport,
-      courtOrPitchCount: 1,
+      courtOrPitchCount: facilities.find((f) => f.sportType === sport)?.courtOrPitchCount ?? 1,
       hasFloodlights,
       hasParking,
       hasChangingRooms,
@@ -162,8 +134,8 @@ export const VenueModal: React.FC<VenueModalProps> = ({
       setLoading(true);
       await onSave(payload);
       onClose();
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save venue');
+    } catch (err) {
+      setErrorMessage(describeError(err, 'Failed to save venue'));
     } finally {
       setLoading(false);
     }

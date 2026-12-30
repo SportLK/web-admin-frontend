@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { X, AlertTriangle, Ban, ShieldAlert } from 'lucide-react';
-import { Team } from '../data/mockData';
+import { errorMessage } from '../lib/api';
+import { Team } from '../types/team';
 
 interface SuspendTeamModalProps {
   team: Team | null;
@@ -12,7 +13,7 @@ interface SuspendTeamModalProps {
     reason: string,
     duration: string,
     notes: string
-  ) => void;
+  ) => Promise<void>;
 }
 
 const REASONS = [
@@ -35,17 +36,21 @@ export const SuspendTeamModal: React.FC<SuspendTeamModalProps> = ({
   const [duration, setDuration] = useState<string>(DURATIONS[1]);
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!team) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setTimeout(() => {
-      onConfirmSuspension(team.id, reason, duration, notes);
-      setIsSubmitting(false);
+    setError(null);
+    try {
+      await onConfirmSuspension(team.id, reason, duration, notes);
       onClose();
-    }, 300);
+    } catch (cause) {
+      setError(errorMessage(cause, 'Could not suspend the team.'));
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -134,6 +139,12 @@ export const SuspendTeamModal: React.FC<SuspendTeamModalProps> = ({
               className="w-full text-xs rounded-xl border border-gray-300 p-2.5 text-zinc-800 focus:outline-hidden focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-colors resize-none"
             />
           </div>
+
+          {error && (
+            <p role="alert" className="text-xs text-rose-700">
+              {error}
+            </p>
+          )}
 
           {/* Actions */}
           <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-gray-100">

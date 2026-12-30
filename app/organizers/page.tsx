@@ -1,14 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { tournamentAdminApi } from '@/services/tournamentAdminApi';
 import { AdminOrganizerApplication } from '@/types/tournamentAdmin';
 import { X } from 'lucide-react';
 
 export default function RoleApplicationsPage() {
-  const [applications, setApplications] = useState<AdminOrganizerApplication[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: applications,
+    error: loadError,
+    loading,
+    reload: loadApplications,
+  } = useResource<AdminOrganizerApplication[]>(tournamentAdminApi.getOrganizerApplications, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -21,26 +27,6 @@ export default function RoleApplicationsPage() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
-
-  const loadApplications = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await tournamentAdminApi.getOrganizerApplications();
-      setApplications(Array.isArray(data) ? data : []);
-    } catch (error) {
-      showToast(
-        error instanceof Error
-          ? `Error loading applications: ${error.message}`
-          : 'Error loading applications',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadApplications();
-  }, [loadApplications]);
 
   const filteredApplications = useMemo(() => {
     const q = searchQuery.toLowerCase();
@@ -118,6 +104,8 @@ export default function RoleApplicationsPage() {
           </p>
         </div>
 
+        <LoadError message={loadError} onRetry={loadApplications} />
+
         {/* Search & Filter Row */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <input
@@ -162,7 +150,9 @@ export default function RoleApplicationsPage() {
                 ) : filteredApplications.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
-                      No role applications found.
+                      {loadError && applications.length === 0
+                        ? 'Applications could not be loaded.'
+                        : 'No role applications found.'}
                     </td>
                   </tr>
                 ) : (
@@ -303,6 +293,7 @@ export default function RoleApplicationsPage() {
                 Close
               </button>
 
+              {reviewModalApp.status === 'PENDING' ? (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -321,6 +312,11 @@ export default function RoleApplicationsPage() {
                   Approve access
                 </button>
               </div>
+              ) : (
+                <span className="text-xs font-semibold text-[#64748B]">
+                  Already {reviewModalApp.status === 'APPROVED' ? 'approved' : 'declined'}
+                </span>
+              )}
             </div>
           </div>
         </div>

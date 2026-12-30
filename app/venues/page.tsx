@@ -1,17 +1,25 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { errorMessage } from '@/lib/api';
+import { useResource } from '@/lib/use-resource';
 import { venuesApi } from '../services/api';
 import { CreateVenueDto, Venue } from '../types';
 import { VenueModal } from './components/VenueModal';
 import { DeleteModal } from './components/DeleteModal';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 
+const loadVenues = () => venuesApi.getAll();
+
 export default function VenuesPage() {
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: venues,
+    error,
+    loading,
+    reload: fetchVenues,
+  } = useResource<Venue[]>(loadVenues, []);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSport, setSelectedSport] = useState<string>('ALL');
@@ -26,66 +34,36 @@ export default function VenuesPage() {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  const fetchVenues = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await venuesApi.getAll();
-      setVenues(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      setError(err.message || 'Unable to connect to the SportLK backend.');
-      setVenues([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchVenues();
-  }, [fetchVenues]);
-
+  // Failures reach the dialog, which stays open with what the admin typed.
   const handleCreateVenue = async (dto: CreateVenueDto) => {
-    try {
-      await venuesApi.create(dto);
-      showToast(`"${dto.venueName}" added to venue directory`);
-      await fetchVenues();
-    } catch (err: any) {
-      showToast(err.message || 'Could not create venue');
-    }
+    await venuesApi.create(dto);
+    showToast(`"${dto.venueName}" added to venue directory`);
+    await fetchVenues();
   };
 
   const handleUpdateVenue = async (dto: CreateVenueDto) => {
     if (!editingVenue) return;
-    try {
-      await venuesApi.update(editingVenue.id, dto);
-      showToast(`"${dto.venueName}" updated`);
-      await fetchVenues();
-    } catch (err: any) {
-      showToast(err.message || 'Could not update venue');
-    }
+    await venuesApi.update(editingVenue.id, dto);
+    showToast(`"${dto.venueName}" updated`);
+    await fetchVenues();
   };
 
   const handleToggleStatus = async (venue: Venue) => {
-    const currentIsActive =
-      typeof venue.isActive === 'number' ? venue.isActive === 1 : !!venue.isActive;
+    const activate = !venue.isActive;
     try {
-      await venuesApi.toggleStatus(venue.id, !currentIsActive);
-      showToast(`${venue.venueName} marked ${!currentIsActive ? 'Active' : 'Inactive'}`);
+      await venuesApi.toggleStatus(venue.id, activate);
+      showToast(`${venue.venueName} marked ${activate ? 'Active' : 'Inactive'}`);
       await fetchVenues();
-    } catch {
-      showToast('Failed to change venue status');
+    } catch (err) {
+      showToast(errorMessage(err, 'Failed to change venue status'));
     }
   };
 
   const handleDeleteConfirm = async () => {
     if (!deletingVenue) return;
-    try {
-      await venuesApi.delete(deletingVenue.id);
-      showToast(`"${deletingVenue.venueName}" removed`);
-      await fetchVenues();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to delete venue');
-    }
+    await venuesApi.delete(deletingVenue.id);
+    showToast(`"${deletingVenue.venueName}" deactivated`);
+    await fetchVenues();
   };
 
   const filteredVenues = venues.filter((v) => {
@@ -135,14 +113,7 @@ export default function VenuesPage() {
           </button>
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center justify-between">
-            <span>{error}</span>
-            <button type="button" onClick={fetchVenues} className="font-semibold underline">
-              Retry
-            </button>
-          </div>
-        )}
+        <LoadError message={error} onRetry={fetchVenues} />
 
         {/* Search & Sport Filter Row */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -193,13 +164,14 @@ export default function VenuesPage() {
                 ) : filteredVenues.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-6 py-12 text-center text-[#64748B]">
-                      No venues found. Click &ldquo;+ Add venue&rdquo; to register a ground with its map location.
+                      {error && venues.length === 0
+                        ? 'Venues could not be loaded.'
+                        : 'No venues found. Click “Add venue” to register a ground with its map location.'}
                     </td>
                   </tr>
                 ) : (
                   filteredVenues.map((v) => {
-                    const isActive =
-                      typeof v.isActive === 'number' ? v.isActive === 1 : !!v.isActive;
+                    const isActive = Boolean(v.isActive);
                     return (
                       <tr key={v.id} className="hover:bg-[#FAFBFD] transition-colors">
                         <td className="px-6 py-4">
@@ -247,7 +219,8 @@ export default function VenuesPage() {
                               type="button"
                               onClick={() => setDeletingVenue(v)}
                               className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                              title="Remove venue"
+                              title="Deactivate venue"
+                              aria-label={`Deactivate ${v.venueName}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -263,18 +236,18 @@ export default function VenuesPage() {
         </div>
       </AdminShell>
 
-      <VenueModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onSave={handleCreateVenue}
-      />
+      {isAddModalOpen && (
+        <VenueModal onClose={() => setIsAddModalOpen(false)} onSave={handleCreateVenue} />
+      )}
 
-      <VenueModal
-        isOpen={!!editingVenue}
-        onClose={() => setEditingVenue(null)}
-        onSave={handleUpdateVenue}
-        initialData={editingVenue}
-      />
+      {editingVenue && (
+        <VenueModal
+          key={editingVenue.id}
+          onClose={() => setEditingVenue(null)}
+          onSave={handleUpdateVenue}
+          initialData={editingVenue}
+        />
+      )}
 
       <DeleteModal
         venue={deletingVenue}

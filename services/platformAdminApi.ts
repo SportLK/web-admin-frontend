@@ -36,6 +36,7 @@ export interface PlatformOverviewResponse {
   needsAttention?: {
     pendingApplications: number;
     openReports: number;
+    openTournamentReports?: number;
     liveOrAwaitingMatches: number;
   };
   dailyActivity?: Array<{
@@ -45,6 +46,15 @@ export interface PlatformOverviewResponse {
     teams: number;
   }>;
   generatedAt: string;
+}
+
+/** What `/users/me` returns. It has `roles` but none of the raw role flags. */
+export interface OwnProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  displayName?: string;
+  roles: string[];
 }
 
 export interface PlatformUser {
@@ -113,11 +123,11 @@ export const platformAdminApi = {
   getUsers: (): Promise<PlatformUser[]> =>
     apiRequest<PlatformUser[]>('/users', { cache: 'no-store' }),
 
-  getMe: (): Promise<PlatformUser> =>
-    apiRequest<PlatformUser>('/users/me', { cache: 'no-store' }),
+  getMe: (): Promise<OwnProfile> =>
+    apiRequest<OwnProfile>('/users/me', { cache: 'no-store' }),
 
-  updateMe: (dto: { displayName?: string; city?: string; bio?: string }): Promise<PlatformUser> =>
-    apiRequest<PlatformUser>('/users/me', {
+  updateMe: (dto: { displayName?: string; city?: string; bio?: string }): Promise<OwnProfile> =>
+    apiRequest<OwnProfile>('/users/me', {
       method: 'PATCH',
       body: JSON.stringify(dto),
     }),
@@ -142,7 +152,7 @@ export const platformAdminApi = {
 
   updatePlatformReport: (
     id: string,
-    dto: { status: 'open' | 'reviewing' | 'resolved' | 'dismissed'; moderatorNote?: string },
+    dto: { status: 'reviewing' | 'resolved' | 'dismissed'; moderatorNote?: string },
   ): Promise<PlatformReport> =>
     apiRequest<PlatformReport>(`/reports/${id}`, {
       method: 'PATCH',

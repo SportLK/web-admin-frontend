@@ -1,14 +1,23 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { errorMessage } from '@/lib/api';
+import { useResource } from '@/lib/use-resource';
 import { tournamentAdminApi } from '@/services/tournamentAdminApi';
 import { AdminTournament, TournamentStatus } from '@/types/tournamentAdmin';
 import { X } from 'lucide-react';
 
+const loadTournaments = () => tournamentAdminApi.getTournaments();
+
 export default function TournamentsAdminPage() {
-  const [tournaments, setTournaments] = useState<AdminTournament[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: tournaments,
+    error,
+    loading,
+    reload: loadData,
+  } = useResource<AdminTournament[]>(loadTournaments, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
@@ -22,22 +31,6 @@ export default function TournamentsAdminPage() {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
   };
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await tournamentAdminApi.getTournaments();
-      setTournaments(Array.isArray(data) ? data : []);
-    } catch {
-      showToast('Failed to load tournaments');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const filteredTournaments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -67,8 +60,8 @@ export default function TournamentsAdminPage() {
       showToast(`"${manageTournament.tournamentName}" suspended`);
       setManageTournament(null);
       await loadData();
-    } catch (err: any) {
-      showToast(err?.message || 'Failed to suspend tournament');
+    } catch (err) {
+      showToast(errorMessage(err, 'Failed to suspend tournament'));
     } finally {
       setSubmitting(false);
     }
@@ -82,8 +75,8 @@ export default function TournamentsAdminPage() {
       showToast(`"${manageTournament.tournamentName}" removed`);
       setManageTournament(null);
       await loadData();
-    } catch {
-      showToast('Failed to delete tournament');
+    } catch (err) {
+      showToast(errorMessage(err, 'Failed to delete tournament'));
     } finally {
       setSubmitting(false);
     }
@@ -141,6 +134,8 @@ export default function TournamentsAdminPage() {
         </p>
       </div>
 
+      <LoadError message={error} onRetry={loadData} />
+
       {/* Search & Status Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <input
@@ -189,14 +184,16 @@ export default function TournamentsAdminPage() {
               ) : filteredTournaments.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-[#64748B]">
-                    No tournaments found.
+                    {error && tournaments.length === 0
+                      ? 'Tournaments could not be loaded.'
+                      : 'No tournaments found.'}
                   </td>
                 </tr>
               ) : (
                 filteredTournaments.map((t) => {
                   const st = formatStatus(t.tournamentStatus);
                   const regCount =
-                    (t as any).registeredTeamsCount ?? t.confirmedTeamsCount ?? 0;
+                    t.registeredTeamsCount ?? t.confirmedTeamsCount ?? 0;
                   return (
                     <tr key={t.id} className="hover:bg-[#FAFBFD] transition-colors">
                       <td className="px-6 py-4 font-semibold text-[#0F172A]">

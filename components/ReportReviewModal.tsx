@@ -4,14 +4,13 @@ import React, { useState } from 'react';
 import {
   X,
   Flag,
-  AlertTriangle,
   CheckCircle,
   XCircle,
   Ban,
   Clock,
   User,
 } from 'lucide-react';
-import { TeamReport } from '../data/mockData';
+import { TeamReport } from '../types/team';
 
 interface ReportReviewModalProps {
   report: TeamReport | null;

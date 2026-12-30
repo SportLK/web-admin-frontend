@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X, Flame, Radio, Zap, AlertCircle, Loader2, Send, CheckCircle2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Radio, AlertCircle, Loader2, Send, CheckCircle2 } from 'lucide-react';
 import { Match, MatchStatus, UpdateScoreDto } from '../../types';
-import { adminSocket } from '../../services/socket';
+import { errorMessage as describeError } from '@/lib/api';
 
 interface LiveScoreModalProps {
   match: Match | null;
@@ -13,6 +13,7 @@ interface LiveScoreModalProps {
   onUpdateStatus: (matchId: string, status: MatchStatus) => Promise<void>;
 }
 
+/** Render with `key={match.id}` so each match starts from its own score. */
 export const LiveScoreModal: React.FC<LiveScoreModalProps> = ({
   match,
   isOpen,
@@ -20,34 +21,16 @@ export const LiveScoreModal: React.FC<LiveScoreModalProps> = ({
   onSaveScore,
   onUpdateStatus,
 }) => {
-  const [matchStatus, setMatchStatus] = useState<MatchStatus>('LIVE');
-  const [homeScore, setHomeScore] = useState('');
-  const [awayScore, setAwayScore] = useState('');
-  const [oversOrClock, setOversOrClock] = useState('');
-  const [statusText, setStatusText] = useState('');
+  const scorecard = match?.score?.detailedScorecardJson;
+  const [matchStatus, setMatchStatus] = useState<MatchStatus>(match?.matchStatus || 'LIVE');
+  const [homeScore, setHomeScore] = useState(match?.score?.homeTeamScoreDisplay || '0');
+  const [awayScore, setAwayScore] = useState(match?.score?.awayTeamScoreDisplay || '0');
+  const [oversOrClock, setOversOrClock] = useState(scorecard?.overs || scorecard?.clock || '');
+  const [statusText, setStatusText] = useState(scorecard?.currentStatus || '');
 
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [broadcastSuccess, setBroadcastSuccess] = useState(false);
-
-  useEffect(() => {
-    if (match) {
-      setMatchStatus(match.matchStatus || 'LIVE');
-      setHomeScore(match.score?.homeTeamScoreDisplay || '0');
-      setAwayScore(match.score?.awayTeamScoreDisplay || '0');
-      setOversOrClock(
-        match.score?.detailedScorecardJson?.overs ||
-        match.score?.detailedScorecardJson?.clock ||
-        ''
-      );
-      setStatusText(match.score?.detailedScorecardJson?.currentStatus || '');
-      setErrorMessage(null);
-      setBroadcastSuccess(false);
-
-      // Connect to WebSocket room for this match
-      adminSocket.joinMatch(match.id);
-    }
-  }, [match, isOpen]);
 
   if (!isOpen || !match) return null;
 
@@ -87,7 +70,7 @@ export const LiveScoreModal: React.FC<LiveScoreModalProps> = ({
     setErrorMessage(null);
     setBroadcastSuccess(false);
 
-    const detailedScorecard: Record<string, any> = {
+    const detailedScorecard: Record<string, unknown> = {
       ...(match.score?.detailedScorecardJson || {}),
       currentStatus: statusText.trim() || undefined,
       overs: match.sportType === 'CRICKET' ? oversOrClock.trim() : undefined,
@@ -108,16 +91,15 @@ export const LiveScoreModal: React.FC<LiveScoreModalProps> = ({
         await onUpdateStatus(match.id, matchStatus);
       }
 
-      // 2. Persist in MySQL via HTTP
+      // 2. Save the score
       await onSaveScore(match.id, scorePayload);
 
-      // 3. Instant WebSocket Broadcast to all mobile listeners
-      adminSocket.broadcastScoreUpdate(match.id, scorePayload);
+      // The API sends the saved score to every connected client.
 
       setBroadcastSuccess(true);
       setTimeout(() => setBroadcastSuccess(false), 3000);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to broadcast score');
+    } catch (err) {
+      setErrorMessage(describeError(err, 'Failed to save the score'));
     } finally {
       setSaving(false);
     }

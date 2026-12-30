@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { clearAdminSession, getAdminAccessToken } from '@/lib/admin-auth';
+import { clearAdminSession, getAdminAccessToken, subscribeToAdminSession } from '@/lib/admin-auth';
+import { hasPendingAlerts, readAlertPreferences } from '@/lib/alert-preferences';
+import { signOut } from '@/lib/api';
 import { platformAdminApi } from '@/services/platformAdminApi';
 
 interface AdminShellProps {
@@ -19,62 +21,46 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   children,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [ready, setReady] = useState(false);
+  const signedIn = useSyncExternalStore(
+    subscribeToAdminSession,
+    () => Boolean(getAdminAccessToken()),
+    () => false,
+  );
   const [adminName, setAdminName] = useState('SportLK Admin');
   const [hasUnreadAlerts, setHasUnreadAlerts] = useState(false);
   const router = useRouter();
 
   const loadShellContext = useCallback(async () => {
-    try {
-      const [me, overview] = await Promise.all([
-        platformAdminApi.getMe().catch(() => null),
-        platformAdminApi.getOverview().catch(() => null),
-      ]);
-      if (me?.displayName || me?.fullName) {
-        setAdminName(me.displayName || me.fullName);
-      }
-      if (overview?.needsAttention) {
-        const pending =
-          (overview.needsAttention.pendingApplications || 0) +
-          (overview.needsAttention.openReports || 0);
-        setHasUnreadAlerts(pending > 0);
-      }
-    } catch {
-      // Non-blocking context sync
+    const [me, overview] = await Promise.all([
+      platformAdminApi.getMe().catch(() => null),
+      platformAdminApi.getOverview().catch(() => null),
+    ]);
+    // The API refuses every admin call from other accounts; this only avoids
+    // leaving such an account on a page of errors.
+    if (me && !me.roles.includes('admin')) {
+      clearAdminSession();
+      return;
+    }
+    if (me?.displayName || me?.fullName) setAdminName(me.displayName || me.fullName || 'SportLK Admin');
+    if (overview?.needsAttention) {
+      setHasUnreadAlerts(hasPendingAlerts(overview.needsAttention, readAlertPreferences()));
     }
   }, []);
 
   useEffect(() => {
-    const redirectToLogin = () => router.replace('/login');
     if (!getAdminAccessToken()) {
-      redirectToLogin();
-    } else {
-      setReady(true);
-      loadShellContext();
+      router.replace('/login');
+      return;
     }
-    const handleProfileUpdated = () => loadShellContext();
-    window.addEventListener('sportlk:auth-expired', redirectToLogin);
-    window.addEventListener('sportlk:profile-updated', handleProfileUpdated);
+    const first = setTimeout(loadShellContext, 0);
+    window.addEventListener('sportlk:profile-updated', loadShellContext);
     return () => {
-      window.removeEventListener('sportlk:auth-expired', redirectToLogin);
-      window.removeEventListener('sportlk:profile-updated', handleProfileUpdated);
+      clearTimeout(first);
+      window.removeEventListener('sportlk:profile-updated', loadShellContext);
     };
-  }, [router, loadShellContext]);
+  }, [router, loadShellContext, signedIn]);
 
-  const handleSignOut = async () => {
-    try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1'}/auth/logout`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${getAdminAccessToken()}` },
-      });
-    } catch {
-      // local logout completes regardless
-    }
-    clearAdminSession();
-    router.replace('/login');
-  };
-
-  if (!ready) return <div className="min-h-screen bg-[#F7F8FA]" />;
+  if (!signedIn) return <div className="min-h-screen bg-[#F7F8FA]" />;
 
   return (
     <div className="flex min-h-screen bg-[#F7F8FA] text-[#0F172A] font-sans">
@@ -82,7 +68,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         adminName={adminName}
-        onSignOut={handleSignOut}
+        onSignOut={signOut}
       />
       <div className="flex-1 flex flex-col min-w-0">
         <Header

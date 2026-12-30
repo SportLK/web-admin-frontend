@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -97,7 +98,7 @@ export const Sidebar: React.FC = () => {
         {/* Brand / Logo Header */}
         <div className="h-16 flex items-center px-6 border-b border-slate-100">
           <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-xs shrink-0 mr-3">
-            <img src="/logo.jpeg" alt="SportLK" className="w-full h-full object-contain" />
+            <Image src="/logo.jpeg" alt="SportLK" width={44} height={44} className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   X,
   Shield,
@@ -15,16 +15,19 @@ import {
   Ban,
   RotateCcw,
 } from 'lucide-react';
-import { Team, SquadMember } from '../data/mockData';
+import { errorMessage } from '../lib/api';
+import { Team, SquadMember } from '../types/team';
 import { adminApi, RegisteredPlayer, TeamJoinRequest } from '../services/adminApi';
 
 interface TeamDetailModalProps {
   team: Team | null;
   onClose: () => void;
   onOpenSuspension: (team: Team) => void;
-  onReactivateTeam: (teamId: string) => void;
-  onRemoveMember?: (teamId: string, memberId: string) => void;
-  onRequestPlayer?: (teamId: string, userId: string) => void;
+  onReactivateTeam: (teamId: string) => Promise<void>;
+  onRemoveMember?: (teamId: string, memberId: string) => Promise<void>;
+  onRequestPlayer?: (teamId: string, userId: string) => Promise<void>;
+  /** Called after a join request is accepted, when the squad has a new member. */
+  onSquadChanged?: (teamId: string) => Promise<void>;
 }
 
 export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
@@ -34,34 +37,67 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
   onReactivateTeam,
   onRemoveMember,
   onRequestPlayer,
+  onSquadChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<'roster' | 'info'>('roster');
   const [playerSearch, setPlayerSearch] = useState('');
   const [playerResults, setPlayerResults] = useState<RegisteredPlayer[]>([]);
   const [joinRequests, setJoinRequests] = useState<TeamJoinRequest[]>([]);
-  const [requestError, setRequestError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const teamId = team?.id;
 
   useEffect(() => {
-    if (playerSearch.trim().length < 2) { setPlayerResults([]); return; }
-    const timer = setTimeout(() => adminApi.searchRegisteredPlayers(playerSearch).then(setPlayerResults).catch(() => setPlayerResults([])), 250);
+    if (playerSearch.trim().length < 2) return;
+    const timer = setTimeout(() => adminApi.searchRegisteredPlayers(playerSearch).then(setPlayerResults).catch((cause) => {
+      setPlayerResults([]);
+      setActionError(errorMessage(cause, 'Player search failed.'));
+    }), 250);
     return () => clearTimeout(timer);
   }, [playerSearch]);
 
-  useEffect(() => {
-    if (!team) { setJoinRequests([]); return; }
-    adminApi.getJoinRequests(team.id).then(setJoinRequests).catch(() => setJoinRequests([]));
-  }, [team]);
-
-  const decideRequest = async (requestId: string, decision: 'accept' | 'reject') => {
-    if (!team) return;
-    setRequestError('');
+  const loadJoinRequests = useCallback(async () => {
+    if (!teamId) return;
     try {
-      await adminApi.decideJoinRequest(team.id, requestId, decision);
-      setJoinRequests((current) => current.filter((request) => request.id !== requestId));
-    } catch (error) {
-      setRequestError(error instanceof Error ? error.message : 'Could not update the join request.');
+      setJoinRequests(await adminApi.getJoinRequests(teamId));
+    } catch (cause) {
+      setActionError(errorMessage(cause, 'Could not load the join requests.'));
+    }
+  }, [teamId]);
+
+  useEffect(() => {
+    const first = setTimeout(loadJoinRequests, 0);
+    return () => clearTimeout(first);
+  }, [loadJoinRequests]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setActionError('');
+    setBusy(true);
+    try {
+      await action();
+    } catch (cause) {
+      setActionError(errorMessage(cause, 'The change could not be saved.'));
+    } finally {
+      setBusy(false);
     }
   };
+
+  const decideRequest = (requestId: string, decision: 'accept' | 'reject') =>
+    run(async () => {
+      if (!teamId) return;
+      await adminApi.decideJoinRequest(teamId, requestId, decision);
+      setJoinRequests((current) => current.filter((request) => request.id !== requestId));
+      if (decision === 'accept') await onSquadChanged?.(teamId);
+    });
+
+  const requestPlayer = (userId: string) =>
+    run(async () => {
+      if (!teamId || !onRequestPlayer) return;
+      await onRequestPlayer(teamId, userId);
+      setPlayerSearch('');
+      setPlayerResults([]);
+      await loadJoinRequests();
+    });
 
   if (!team) return null;
 
@@ -125,7 +161,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <span>•</span>
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                  Registered: {team.createdAt}
+                  Registered: {team.createdAt || 'Unknown'}
                 </span>
               </p>
             </div>
@@ -162,7 +198,8 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => onReactivateTeam(team.id)}
+              disabled={busy}
+              onClick={() => run(() => onReactivateTeam(team.id))}
               className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition-colors shadow-2xs flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -245,6 +282,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
 
         {/* Modal Tab Content */}
         <div className="p-6 overflow-y-auto flex-1">
+          {actionError && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{actionError}</p>}
           {activeTab === 'roster' && (
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -264,12 +302,12 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                   <label className="block text-xs font-semibold text-zinc-700">Search registered SportLK players to request them to join
                     <input value={playerSearch} onChange={(event) => setPlayerSearch(event.target.value)} placeholder="Type at least two letters of a name or email" className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-zinc-900" />
                   </label>
-                  {playerResults.length > 0 && <div className="mt-2 max-h-40 overflow-auto rounded-lg border border-gray-200 bg-white">{playerResults.map((player) => <div key={player.id} className="flex items-center justify-between gap-3 border-b border-gray-100 px-3 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-sm font-medium text-zinc-900">{player.fullName}</p><p className="truncate text-xs text-gray-500">{player.email}</p></div><button type="button" onClick={() => { onRequestPlayer(team.id, player.id); setPlayerSearch(''); setPlayerResults([]); }} className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Request to join</button></div>)}</div>}
+                  {playerSearch.trim().length >= 2 && playerResults.length > 0 && <div className="mt-2 max-h-40 overflow-auto rounded-lg border border-gray-200 bg-white">{playerResults.map((player) => <div key={player.id} className="flex items-center justify-between gap-3 border-b border-gray-100 px-3 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-sm font-medium text-zinc-900">{player.fullName}</p><p className="truncate text-xs text-gray-500">{player.email}</p></div><button type="button" disabled={busy} onClick={() => requestPlayer(player.id)} className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Request to join</button></div>)}</div>}
                   {playerSearch.trim().length >= 2 && playerResults.length === 0 && <p className="mt-2 text-xs text-gray-500">No active registered players match this search.</p>}
                 </div>
               )}
 
-              {joinRequests.length > 0 && <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50/50 p-4"><h4 className="text-xs font-bold text-zinc-800">Pending player join requests ({joinRequests.length})</h4><div className="mt-2 divide-y divide-amber-100">{joinRequests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><div><p className="text-sm font-semibold text-zinc-900">{request.invitedUser?.fullName || `Player ${request.invitedUserId}`}</p><p className="text-xs text-gray-500">{request.invitedUser?.email || 'Registered SportLK player'}</p></div><div className="flex gap-2"><button type="button" onClick={() => decideRequest(request.id, 'accept')} className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Approve</button><button type="button" onClick={() => decideRequest(request.id, 'reject')} className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-gray-50">Decline</button></div></div>)}</div>{requestError && <p role="alert" className="mt-2 text-xs text-rose-700">{requestError}</p>}</section>}
+              {joinRequests.length > 0 && <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50/50 p-4"><h4 className="text-xs font-bold text-zinc-800">Pending player join requests ({joinRequests.length})</h4><div className="mt-2 divide-y divide-amber-100">{joinRequests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><div><p className="text-sm font-semibold text-zinc-900">{request.invitedUser?.fullName || `Player ${request.invitedUserId}`}</p><p className="text-xs text-gray-500">{request.invitedUser?.email || 'Registered SportLK player'}</p></div><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => decideRequest(request.id, 'accept')} className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Approve</button><button type="button" disabled={busy} onClick={() => decideRequest(request.id, 'reject')} className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-gray-50">Decline</button></div></div>)}</div></section>}
 
               {team.squad && team.squad.length > 0 ? (
                 <div className="border border-gray-200 rounded-2xl overflow-hidden">
@@ -323,7 +361,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                               <span className="text-gray-400">—</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-gray-500">{member.joinedDate}</td>
+                          <td className="py-3 px-4 text-gray-500">{member.joinedDate || '—'}</td>
                           <td className="py-3 px-4">
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                               <span className="w-1 h-1 rounded-full bg-emerald-500" />
@@ -334,7 +372,8 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                             {member.role !== 'Captain' && onRemoveMember && (
                               <button
                                 type="button"
-                                onClick={() => onRemoveMember(team.id, member.id)}
+                                disabled={busy}
+                                onClick={() => run(() => onRemoveMember(team.id, member.id))}
                                 className="text-[11px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2 py-1 rounded-md font-medium transition-colors"
                                 title="Remove ineligible player from roster"
                               >
@@ -382,7 +421,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5 text-gray-400" />
-                      {team.manager.phone}
+                      {team.manager.phone || 'Not provided'}
                     </span>
                   </div>
                 </div>
@@ -393,7 +432,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
                   Team Bio & Description
                 </h4>
-                <p className="text-xs text-zinc-700 leading-relaxed">{team.bio}</p>
+                <p className="text-xs text-zinc-700 leading-relaxed">{team.bio || 'No description provided.'}</p>
               </div>
             </div>
           )}
@@ -414,7 +453,8 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => onReactivateTeam(team.id)}
+                disabled={busy}
+              onClick={() => run(() => onReactivateTeam(team.id))}
                 className="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold flex items-center gap-2 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />

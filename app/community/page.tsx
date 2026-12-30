@@ -1,15 +1,36 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { AdminCommunityPost, platformAdminApi } from '@/services/platformAdminApi';
 import { Heart, MessageCircle, MoreHorizontal } from 'lucide-react';
 
+interface CommunityData {
+  posts: AdminCommunityPost[];
+  openReportsCount: number;
+  loadedAt: number;
+}
+
+async function loadCommunity(): Promise<CommunityData> {
+  const [posts, reports] = await Promise.all([
+    platformAdminApi.getCommunityPosts(),
+    platformAdminApi.getPlatformReports(),
+  ]);
+  return {
+    posts,
+    openReportsCount: reports.filter((r) => r.status === 'open' || r.status === 'reviewing').length,
+    loadedAt: Date.now(),
+  };
+}
+
+const EMPTY: CommunityData = { posts: [], openReportsCount: 0, loadedAt: 0 };
+
 export default function CommunityPage() {
-  const [posts, setPosts] = useState<AdminCommunityPost[]>([]);
-  const [openReportsCount, setOpenReportsCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { data, error, loading, reload, setData } = useResource(loadCommunity, EMPTY);
+  const { posts, openReportsCount, loadedAt } = data;
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -18,34 +39,14 @@ export default function CommunityPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const loadData = useCallback(async () => {
-    try {
-      const [postList, reportList] = await Promise.all([
-        platformAdminApi.getCommunityPosts().catch(() => []),
-        platformAdminApi.getPlatformReports().catch(() => []),
-      ]);
-      setPosts(Array.isArray(postList) ? postList : []);
-      setOpenReportsCount(
-        Array.isArray(reportList)
-          ? reportList.filter((r) => r.status === 'open' || r.status === 'reviewing').length
-          : 0,
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   const handleModerate = async (post: AdminCommunityPost, nextStatus: 'visible' | 'hidden') => {
     setOpenMenuId(null);
     try {
       await platformAdminApi.moderateCommunityPost(post.id, nextStatus);
-      setPosts((prev) =>
-        prev.map((p) => (p.id === post.id ? { ...p, status: nextStatus } : p)),
-      );
+      setData((current) => ({
+        ...current,
+        posts: current.posts.map((p) => (p.id === post.id ? { ...p, status: nextStatus } : p)),
+      }));
       showToast(nextStatus === 'hidden' ? 'Post hidden from community feed' : 'Post restored to feed');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Moderation failed');
@@ -56,7 +57,7 @@ export default function CommunityPage() {
   const hiddenCount = posts.filter((p) => p.status === 'hidden').length;
 
   const formatTimeAgo = (iso: string) => {
-    const diffMin = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+    const diffMin = Math.max(1, Math.floor((loadedAt - new Date(iso).getTime()) / 60000));
     if (diffMin < 60) return `${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
     const diffHr = Math.floor(diffMin / 60);
     if (diffHr < 24) return `${diffHr} hour${diffHr === 1 ? '' : 's'} ago`;
@@ -88,6 +89,8 @@ export default function CommunityPage() {
         </p>
       </div>
 
+      <LoadError message={error} onRetry={reload} />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         {/* Left: Recent Community Posts */}
         <div className="lg:col-span-2 rounded-xl border border-[#EAEDF1] bg-white p-6 space-y-4">
@@ -95,6 +98,8 @@ export default function CommunityPage() {
 
           {loading ? (
             <p className="text-xs text-[#64748B] py-8 text-center">Loading community posts…</p>
+          ) : error && posts.length === 0 ? (
+            <p className="text-xs text-[#64748B] py-8 text-center">Posts could not be loaded.</p>
           ) : posts.length === 0 ? (
             <div className="rounded-lg border border-[#EAEDF1] p-8 text-center">
               <p className="text-xs font-semibold text-[#0F172A]">No community posts yet</p>

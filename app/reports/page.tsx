@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { adminApi } from '@/services/adminApi';
 import { tournamentAdminApi } from '@/services/tournamentAdminApi';
 import { platformAdminApi } from '@/services/platformAdminApi';
@@ -20,9 +22,117 @@ interface UnifiedReport {
   notes?: string | null;
 }
 
+interface ReportsData {
+  reports: UnifiedReport[];
+  /** Sources that could not be loaded; their reports are missing from the list. */
+  unavailable: string[];
+}
+
+const NO_REPORTS: ReportsData = { reports: [], unavailable: [] };
+
+async function loadReports(): Promise<ReportsData> {
+  const results = await Promise.allSettled([
+    platformAdminApi.getPlatformReports(),
+    adminApi.getReports(),
+    tournamentAdminApi.getReports(),
+  ]);
+  const failed = results.filter((result) => result.status === 'rejected');
+  if (failed.length === results.length) throw failed[0].reason;
+
+  const [platform, team, tournament] = results;
+  const platformRows = platform.status === 'fulfilled' ? platform.value : [];
+  const teamRows = team.status === 'fulfilled' ? team.value : [];
+  const tournamentRows = tournament.status === 'fulfilled' ? tournament.value : [];
+  const unavailable = ['community', 'team', 'tournament'].filter(
+    (_, index) => results[index].status === 'rejected',
+  );
+
+  const merged: UnifiedReport[] = [];
+
+  for (const r of platformRows || []) {
+    merged.push({
+      uid: `PLATFORM-${r.id}`,
+      source: 'PLATFORM',
+      rawId: r.id,
+      title:
+        r.targetType === 'post'
+          ? 'Reported community post'
+          : r.targetType === 'community'
+          ? 'Reported community'
+          : 'Reported member account',
+      subtitle: `${r.targetType.charAt(0).toUpperCase() + r.targetType.slice(1)} · Report #${String(
+        r.id,
+      ).slice(0, 6)}`,
+      reason: r.reason,
+      details: r.reason,
+      receivedAt: r.createdAt,
+      statusLabel:
+        r.status === 'resolved'
+          ? 'Resolved'
+          : r.status === 'dismissed'
+          ? 'Dismissed'
+          : r.status === 'reviewing'
+          ? 'In Review'
+          : 'Open',
+      notes: r.moderatorNote,
+    });
+  }
+
+  for (const r of teamRows || []) {
+    merged.push({
+      uid: `TEAM-${r.id}`,
+      source: 'TEAM',
+      rawId: r.id,
+      title: r.teamName || 'Team report',
+      subtitle: `Team · Report #${r.reportNumber}`,
+      reason: String(r.reason).replace(/_/g, ' '),
+      details: r.details || '',
+      receivedAt: r.receivedDate,
+      statusLabel: r.status,
+      notes: r.resolutionNotes,
+    });
+  }
+
+  for (const r of tournamentRows || []) {
+    merged.push({
+      uid: `TOURNAMENT-${r.id}`,
+      source: 'TOURNAMENT',
+      rawId: String(r.id),
+      title: r.tournament?.tournamentName || 'Tournament dispute',
+      subtitle: `Tournament · Report #${r.reportNumber}`,
+      reason: String(r.reason).replace(/_/g, ' '),
+      details: r.description || '',
+      receivedAt: r.createdAt,
+      statusLabel:
+        r.status === 'RESOLVED'
+          ? 'Resolved'
+          : r.status === 'DISMISSED'
+          ? 'Dismissed'
+          : r.status === 'INVESTIGATING'
+          ? 'In Review'
+          : 'Open',
+      notes: r.adminResolutionNotes,
+    });
+  }
+
+  merged.sort(
+    (a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime(),
+  );
+  return { reports: merged, unavailable };
+}
+
 export default function ReportsPage() {
-  const [reports, setReports] = useState<UnifiedReport[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: { reports, unavailable },
+    error,
+    loading,
+    reload: fetchAllReports,
+  } = useResource(loadReports, NO_REPORTS);
+  const loadProblem =
+    error ||
+    (unavailable.length > 0
+      ? `Reports about ${unavailable.join(' and ')} items could not be loaded, so this list is incomplete.`
+      : null);
   const [selectedReport, setSelectedReport] = useState<UnifiedReport | null>(null);
   const [nextDecision, setNextDecision] = useState<'RESOLVED' | 'DISMISSED' | 'IN_REVIEW'>('RESOLVED');
   const [notes, setNotes] = useState('');
@@ -33,95 +143,6 @@ export default function ReportsPage() {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
-
-  const fetchAllReports = useCallback(async () => {
-    try {
-      const [platformRows, teamRows, tournamentRows] = await Promise.all([
-        platformAdminApi.getPlatformReports().catch(() => []),
-        adminApi.getReports().catch(() => []),
-        tournamentAdminApi.getReports().catch(() => []),
-      ]);
-
-      const merged: UnifiedReport[] = [];
-
-      for (const r of platformRows || []) {
-        merged.push({
-          uid: `PLATFORM-${r.id}`,
-          source: 'PLATFORM',
-          rawId: r.id,
-          title:
-            r.targetType === 'post'
-              ? 'Reported community post'
-              : r.targetType === 'community'
-              ? 'Reported community'
-              : 'Reported member account',
-          subtitle: `${r.targetType.charAt(0).toUpperCase() + r.targetType.slice(1)} · Report #${String(
-            r.id,
-          ).slice(0, 6)}`,
-          reason: r.reason,
-          details: r.reason,
-          receivedAt: r.createdAt,
-          statusLabel:
-            r.status === 'resolved'
-              ? 'Resolved'
-              : r.status === 'dismissed'
-              ? 'Dismissed'
-              : r.status === 'reviewing'
-              ? 'In Review'
-              : 'Open',
-          notes: r.moderatorNote,
-        });
-      }
-
-      for (const r of teamRows || []) {
-        merged.push({
-          uid: `TEAM-${r.id}`,
-          source: 'TEAM',
-          rawId: r.id,
-          title: r.teamName || 'Team report',
-          subtitle: `Team · Report #${r.reportNumber}`,
-          reason: String(r.reason).replace(/_/g, ' '),
-          details: r.details || '',
-          receivedAt: r.receivedDate,
-          statusLabel: r.status,
-          notes: r.resolutionNotes,
-        });
-      }
-
-      for (const r of tournamentRows || []) {
-        merged.push({
-          uid: `TOURNAMENT-${r.id}`,
-          source: 'TOURNAMENT',
-          rawId: String(r.id),
-          title: r.tournament?.tournamentName || 'Tournament dispute',
-          subtitle: `Tournament · Report #${r.reportNumber}`,
-          reason: String(r.reason).replace(/_/g, ' '),
-          details: r.description || '',
-          receivedAt: r.createdAt,
-          statusLabel:
-            r.status === 'RESOLVED'
-              ? 'Resolved'
-              : r.status === 'DISMISSED'
-              ? 'Dismissed'
-              : r.status === 'INVESTIGATING'
-              ? 'In Review'
-              : 'Open',
-          notes: r.adminResolutionNotes,
-        });
-      }
-
-      merged.sort(
-        (a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime(),
-      );
-      setReports(merged);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAllReports();
-  }, [fetchAllReports]);
 
   const formatDate = (iso: string) => {
     try {
@@ -198,6 +219,8 @@ export default function ReportsPage() {
         </p>
       </div>
 
+      <LoadError message={loadProblem} onRetry={fetchAllReports} />
+
       <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -220,7 +243,7 @@ export default function ReportsPage() {
               ) : reports.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
-                    No moderation reports filed.
+                    {loadProblem ? 'Reports could not be loaded.' : 'No moderation reports filed.'}
                   </td>
                 </tr>
               ) : (
@@ -299,7 +322,7 @@ export default function ReportsPage() {
               </label>
               <select
                 value={nextDecision}
-                onChange={(e) => setNextDecision(e.target.value as any)}
+                onChange={(e) => setNextDecision(e.target.value as typeof nextDecision)}
                 className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs text-[#0F172A]"
               >
                 <option value="IN_REVIEW">Keep under review</option>

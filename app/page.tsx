@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import {
   PlatformOverviewResponse,
   platformAdminApi,
@@ -10,25 +12,13 @@ import {
 import { Columns2, ShieldCheck, Trophy, Users } from 'lucide-react';
 
 export default function OverviewPage() {
-  const [overview, setOverview] = useState<PlatformOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const loadOverview = useCallback(async () => {
-    try {
-      const data = await platformAdminApi.getOverview();
-      setOverview(data);
-    } catch {
-      // Keep last known state if request transiently fails
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadOverview();
-    const interval = setInterval(loadOverview, 15000);
-    return () => clearInterval(interval);
-  }, [loadOverview]);
+  const {
+    data: overview,
+    error,
+    reload,
+  } = useResource<PlatformOverviewResponse | null>(platformAdminApi.getOverview, null, {
+    refreshMs: 15000,
+  });
 
   const daily = overview?.dailyActivity || [];
   const maxBar = Math.max(
@@ -82,6 +72,8 @@ export default function OverviewPage() {
         </div>
       </div>
 
+      <LoadError message={error} onRetry={reload} />
+
       {/* 4 KPI Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Card 1: Featured Dark Card */}
@@ -91,7 +83,7 @@ export default function OverviewPage() {
             <Users className="w-4 h-4 text-[#475569]" strokeWidth={1.8} />
           </div>
           <div className="text-3xl font-bold tracking-tight my-2">
-            {loading && !overview ? '—' : (overview?.users?.total ?? 0).toLocaleString()}
+            {!overview ? '—' : (overview?.users?.total ?? 0).toLocaleString()}
           </div>
           <p className="text-xs text-[#94A3B8]">
             <span className="font-semibold text-[#84CC16]">
@@ -108,7 +100,7 @@ export default function OverviewPage() {
             <ShieldCheck className="w-4 h-4 text-[#334155]" strokeWidth={1.8} />
           </div>
           <div className="text-3xl font-bold tracking-tight text-[#0F172A] my-2">
-            {loading && !overview ? '—' : (overview?.teams?.activeTotal ?? 0).toLocaleString()}
+            {!overview ? '—' : (overview?.teams?.activeTotal ?? 0).toLocaleString()}
           </div>
           <p className="text-xs text-[#64748B]">
             <span className="font-semibold text-[#4D7C0F]">
@@ -125,7 +117,7 @@ export default function OverviewPage() {
             <Trophy className="w-4 h-4 text-[#334155]" strokeWidth={1.8} />
           </div>
           <div className="text-3xl font-bold tracking-tight text-[#0F172A] my-2">
-            {loading && !overview
+            {!overview
               ? '—'
               : (overview?.tournaments?.active ?? overview?.tournaments?.total ?? 0).toLocaleString()}
           </div>
@@ -144,7 +136,7 @@ export default function OverviewPage() {
             <Columns2 className="w-4 h-4 text-[#334155]" strokeWidth={1.8} />
           </div>
           <div className="text-3xl font-bold tracking-tight text-[#0F172A] my-2">
-            {loading && !overview ? '—' : (overview?.matches?.total ?? 0).toLocaleString()}
+            {!overview ? '—' : (overview?.matches?.total ?? 0).toLocaleString()}
           </div>
           <p className="text-xs text-[#64748B]">
             <span className="font-semibold text-[#4D7C0F]">
@@ -179,7 +171,7 @@ export default function OverviewPage() {
           </div>
 
           <div className="mt-8 pt-4">
-            <div className="h-52 flex items-end justify-between gap-3 sm:gap-5 px-2">
+            <div className="h-52 flex items-end justify-between gap-1.5 sm:gap-5 sm:px-2">
               {(daily.length > 0
                 ? daily
                 : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => ({
@@ -194,16 +186,16 @@ export default function OverviewPage() {
                 return (
                   <div
                     key={entry.date}
-                    className="flex-1 flex flex-col items-center gap-2.5 group"
+                    className="flex-1 min-w-0 flex flex-col items-center gap-2.5 group"
                     title={`${entry.day}: ${entry.players} player actions, ${entry.teams} team actions`}
                   >
-                    <div className="flex items-end gap-1.5 h-44">
+                    <div className="flex items-end gap-1 sm:gap-1.5 h-44">
                       <div
-                        className="w-4 sm:w-5 rounded-t-md bg-[#B5D96D] transition-all duration-300 group-hover:brightness-95"
+                        className="w-3 sm:w-5 rounded-t-md bg-[#B5D96D] transition-all duration-300 group-hover:brightness-95"
                         style={{ height: `${playerHeight}px` }}
                       />
                       <div
-                        className="w-4 sm:w-5 rounded-t-md bg-[#111A2B] transition-all duration-300 group-hover:opacity-90"
+                        className="w-3 sm:w-5 rounded-t-md bg-[#111A2B] transition-all duration-300 group-hover:opacity-90"
                         style={{ height: `${teamHeight}px` }}
                       />
                     </div>

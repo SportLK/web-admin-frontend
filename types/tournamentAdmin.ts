@@ -11,11 +11,11 @@ export type TournamentStatus =
   | 'CANCELLED';
 
 export type TournamentReportReason =
-  | 'UNSPORTSMANLIKE_CONDUCT'
-  | 'RULE_VIOLATION'
-  | 'VENUE_FACILITY_ISSUE'
-  | 'SCHEDULE_MISMATCH'
-  | 'FRAUD_OR_MISCONDUCT'
+  | 'RULES_VIOLATION'
+  | 'ORGANIZER_MISCONDUCT'
+  | 'SCHEDULE_FRAUD'
+  | 'PRIZE_DISPUTE'
+  | 'INAPPROPRIATE_CONTENT'
   | 'OTHER';
 
 export type TournamentReportStatus =
@@ -48,6 +48,7 @@ export interface AdminTournament {
   minParticipatingTeams: number;
   maxParticipatingTeams: number;
   confirmedTeamsCount?: number;
+  registeredTeamsCount?: number;
   registrationFee: number;
   prizePool?: string | null;
   startDate: string;

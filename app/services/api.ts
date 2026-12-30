@@ -4,6 +4,7 @@ import {
   Match,
   CreateMatchDto,
   UpdateScoreDto,
+  MatchScorecard,
   MatchStatus,
 } from '../types';
 import { API_URL, apiRequest } from '../../lib/api';
@@ -18,12 +19,13 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
 // VENUES API (Member 4)
 // ==========================================
 export const venuesApi = {
+  /** Inactive venues are included so they can be edited and reactivated. */
   getAll: (sportType?: string, city?: string) => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ includeInactive: 'true' });
     if (sportType && sportType !== 'ALL') params.append('sportType', sportType);
     if (city && city !== 'ALL') params.append('city', city);
     const qs = params.toString();
-    return apiFetch<Venue[]>(`/venues${qs ? `?${qs}` : ''}`);
+    return apiFetch<Venue[]>(`/venues?${qs}`, { cache: 'no-store' });
   },
 
   getById: (id: string) => apiFetch<Venue>(`/venues/${id}`),
@@ -61,7 +63,7 @@ export const matchesApi = {
     if (status && status !== 'ALL') params.append('matchStatus', status);
     if (sportType && sportType !== 'ALL') params.append('sportType', sportType);
     const qs = params.toString();
-    return apiFetch<Match[]>(`/matches${qs ? `?${qs}` : ''}`);
+    return apiFetch<Match[]>(`/matches${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
   },
 
   getLive: () => apiFetch<Match[]>('/matches/live'),
@@ -75,7 +77,7 @@ export const matchesApi = {
     }),
 
   updateScore: (id: string, scoreDto: UpdateScoreDto) =>
-    apiFetch<any>(`/matches/${id}/score`, {
+    apiFetch<MatchScorecard>(`/matches/${id}/score`, {
       method: 'PUT',
       body: JSON.stringify(scoreDto),
     }),

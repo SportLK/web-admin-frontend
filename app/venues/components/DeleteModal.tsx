@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
+import { errorMessage } from '@/lib/api';
 import { Venue } from '../../types';
 
 interface DeleteModalProps {
@@ -12,14 +13,18 @@ interface DeleteModalProps {
 
 export const DeleteModal: React.FC<DeleteModalProps> = ({ venue, onClose, onConfirm }) => {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!venue) return null;
 
   const handleConfirm = async () => {
     try {
       setLoading(true);
+      setError(null);
       await onConfirm();
       onClose();
+    } catch (cause) {
+      setError(errorMessage(cause, 'Failed to deactivate venue'));
     } finally {
       setLoading(false);
     }
@@ -37,6 +42,12 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ venue, onClose, onConf
         <p className="text-xs text-slate-500 leading-relaxed mb-6">
           Are you sure you want to deactivate <strong className="text-slate-800">{venue.venueName}</strong>? This ground will be hidden from the active tournament catalog and mobile spatial search.
         </p>
+
+        {error && (
+          <p role="alert" className="mb-4 text-xs font-semibold text-red-700">
+            {error}
+          </p>
+        )}
 
         <div className="flex items-center justify-end gap-3">
           <button

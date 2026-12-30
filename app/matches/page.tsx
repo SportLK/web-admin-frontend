@@ -1,66 +1,53 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { matchesApi } from '../services/api';
 import { adminSocket } from '../services/socket';
 import { Match, MatchStatus } from '../types';
 import { MatchDetailsModal } from './components/MatchDetailsModal';
 
-export default function MatchesPage() {
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+const loadMatches = () => matchesApi.getAll();
 
+export default function MatchesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<MatchStatus | 'ALL'>('ALL');
-  const [detailsMatch, setDetailsMatch] = useState<Match | null>(null);
+  const [detailsMatchId, setDetailsMatchId] = useState<string | null>(null);
 
-  const fetchMatches = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await matchesApi.getAll(selectedStatus);
-      setMatches(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to connect to backend API');
-      setMatches([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedStatus]);
+  const {
+    data: matches,
+    error,
+    loading,
+    reload: fetchMatches,
+    setData: setMatches,
+  } = useResource<Match[]>(loadMatches, []);
+  const detailsMatch = matches.find((m) => m.id === detailsMatchId) ?? null;
 
   useEffect(() => {
-    fetchMatches();
-
-    adminSocket.onScoreUpdated((payload) => {
-      setMatches((prev) =>
-        prev.map((m) => {
-          if (m.id === payload.matchId && payload.score) {
-            const updated = { ...m, score: { ...m.score, ...payload.score } };
-            setDetailsMatch((curr) => (curr && curr.id === payload.matchId ? updated : curr));
-            return updated;
-          }
-          return m;
-        }),
+    const stopScores = adminSocket.onScoreUpdated(({ matchId, score }) => {
+      setMatches((current) =>
+        current.map((m) => (m.id === matchId ? { ...m, score: { ...m.score, ...score } } : m)),
       );
     });
-
-    adminSocket.onStatusChanged((payload) => {
-      setMatches((prev) =>
-        prev.map((m) => {
-          if (m.id === payload.matchId && payload.match) {
-            const updated = { ...m, ...payload.match };
-            setDetailsMatch((curr) => (curr && curr.id === payload.matchId ? updated : curr));
-            return updated;
-          }
-          return m;
-        }),
+    const stopStatuses = adminSocket.onStatusChanged(({ matchId, match }) => {
+      setMatches((current) =>
+        current.some((m) => m.id === matchId)
+          ? current.map((m) => (m.id === matchId ? { ...m, ...match } : m))
+          : [match, ...current],
       );
     });
-  }, [fetchMatches]);
+    const stopReconnects = adminSocket.onReconnected(fetchMatches);
+    return () => {
+      stopScores();
+      stopStatuses();
+      stopReconnects();
+    };
+  }, [fetchMatches, setMatches]);
 
   const filteredMatches = matches.filter((m) => {
+    if (selectedStatus !== 'ALL' && m.matchStatus !== selectedStatus) return false;
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase();
     const home = m.homeTeam?.teamName?.toLowerCase() || '';
@@ -93,6 +80,13 @@ export default function MatchesPage() {
         pillLabel: 'Completed',
         pillClass: 'bg-[#FEF3C7] text-[#B45309]',
         ctaLabel: 'Review result',
+      };
+    }
+    if (status === 'ABANDONED' || status === 'POSTPONED') {
+      return {
+        pillLabel: status === 'ABANDONED' ? 'Abandoned' : 'Postponed',
+        pillClass: 'bg-[#F1F5F9] text-[#475569]',
+        ctaLabel: 'View match',
       };
     }
     return {
@@ -135,29 +129,20 @@ export default function MatchesPage() {
             />
             <select
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as any)}
+              onChange={(e) => setSelectedStatus(e.target.value as MatchStatus | 'ALL')}
               className="rounded-lg border border-[#E2E6EC] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A]"
             >
               <option value="ALL">All statuses</option>
               <option value="LIVE">Live</option>
               <option value="COMPLETED">Completed</option>
               <option value="SCHEDULED">Scheduled</option>
+              <option value="POSTPONED">Postponed</option>
+              <option value="ABANDONED">Abandoned</option>
             </select>
           </div>
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center justify-between">
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={fetchMatches}
-              className="font-semibold underline hover:no-underline"
-            >
-              Retry
-            </button>
-          </div>
-        )}
+        <LoadError message={error} onRetry={fetchMatches} />
 
         {loading ? (
           <div className="rounded-xl border border-[#EAEDF1] bg-white p-12 text-center text-xs text-[#64748B]">
@@ -165,7 +150,9 @@ export default function MatchesPage() {
           </div>
         ) : filteredMatches.length === 0 ? (
           <div className="rounded-xl border border-[#EAEDF1] bg-white p-12 text-center">
-            <p className="text-sm font-semibold text-[#0F172A]">No matches found</p>
+            <p className="text-sm font-semibold text-[#0F172A]">
+              {error && matches.length === 0 ? 'Matches could not be loaded' : 'No matches found'}
+            </p>
             <p className="text-xs text-[#64748B] mt-1">
               Scheduled and live tournament fixtures will appear here automatically.
             </p>
@@ -177,13 +164,14 @@ export default function MatchesPage() {
               const homeName = m.homeTeam?.teamName || 'Home Squad';
               const awayName = m.awayTeam?.teamName || 'Away Squad';
               const title = `${homeName} vs ${awayName}`;
+              const notPlayed = m.matchStatus === 'SCHEDULED' || m.matchStatus === 'POSTPONED';
               const displayBig =
-                m.matchStatus === 'SCHEDULED'
+                notPlayed
                   ? formatScheduledDate(m.scheduledStartTime)
                   : `${m.score?.homeTeamScoreDisplay || '0'} : ${m.score?.awayTeamScoreDisplay || '0'}`;
 
               const subInfo =
-                m.matchStatus === 'SCHEDULED'
+                notPlayed
                   ? `${m.venue?.venueName || m.tournament?.tournamentName || 'Venue TBA'} · ${new Date(
                       m.scheduledStartTime,
                     ).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
@@ -193,6 +181,8 @@ export default function MatchesPage() {
                         ? `${m.score.detailedScorecardJson.overs} ov`
                         : m.matchStatus === 'COMPLETED'
                         ? 'Full time'
+                        : m.matchStatus === 'ABANDONED'
+                        ? 'Abandoned'
                         : 'In play')
                     }`;
 
@@ -224,7 +214,7 @@ export default function MatchesPage() {
 
                   <button
                     type="button"
-                    onClick={() => setDetailsMatch(m)}
+                    onClick={() => setDetailsMatchId(m.id)}
                     className="w-full rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] py-2.5 text-xs font-semibold text-[#0F172A] transition-colors"
                   >
                     {meta.ctaLabel}
@@ -239,7 +229,7 @@ export default function MatchesPage() {
       <MatchDetailsModal
         match={detailsMatch}
         isOpen={!!detailsMatch}
-        onClose={() => setDetailsMatch(null)}
+        onClose={() => setDetailsMatchId(null)}
       />
     </>
   );

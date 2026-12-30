@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/api';
-import { Team, TeamReport } from '@/data/mockData';
+import { Team, TeamReport } from '@/types/team';
 
 export const adminApi = {
   getTeams: (params?: { sportType?: string; status?: string; city?: string; search?: string }): Promise<Team[]> => {

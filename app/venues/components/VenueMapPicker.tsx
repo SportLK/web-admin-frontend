@@ -9,6 +9,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react';
+import type { LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 interface MapAddressHint {
@@ -73,10 +74,12 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
   onChangeCoordinates,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const markerRef = useRef<any>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const markerRef = useRef<Marker | null>(null);
   const onChangeRef = useRef(onChangeCoordinates);
-  onChangeRef.current = onChangeCoordinates;
+  useEffect(() => {
+    onChangeRef.current = onChangeCoordinates;
+  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -87,18 +90,20 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
   const safeLat = Number.isFinite(latitude) ? latitude : 6.9038;
   const safeLng = Number.isFinite(longitude) ? longitude : 79.8631;
 
+  const initialPosition = useRef<[number, number]>([safeLat, safeLng]);
+
   // Initialize Leaflet map client-side
   useEffect(() => {
     let active = true;
-    let mapInstance: any = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function initMap() {
       if (!containerRef.current || mapRef.current) return;
       const L = (await import('leaflet')).default;
       if (!active || !containerRef.current) return;
 
-      mapInstance = L.map(containerRef.current, {
-        center: [safeLat, safeLng],
+      const mapInstance = L.map(containerRef.current, {
+        center: initialPosition.current,
         zoom: 14,
         zoomControl: true,
       });
@@ -115,7 +120,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
         iconAnchor: [14, 28],
       });
 
-      const marker = L.marker([safeLat, safeLng], {
+      const marker = L.marker(initialPosition.current, {
         draggable: true,
         icon: pinIcon,
       }).addTo(mapInstance);
@@ -125,7 +130,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
         onChangeRef.current(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
       });
 
-      mapInstance.on('click', (e: any) => {
+      mapInstance.on('click', (e: LeafletMouseEvent) => {
         const { lat, lng } = e.latlng;
         marker.setLatLng([lat, lng]);
         onChangeRef.current(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
@@ -135,8 +140,8 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
       markerRef.current = marker;
 
       // Ensure tiles size correctly inside animated modal
-      setTimeout(() => {
-        mapInstance?.invalidateSize();
+      resizeTimer = setTimeout(() => {
+        mapInstance.invalidateSize();
       }, 150);
     }
 
@@ -144,6 +149,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
 
     return () => {
       active = false;
+      clearTimeout(resizeTimer);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;

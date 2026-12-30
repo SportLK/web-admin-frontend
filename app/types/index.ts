@@ -122,5 +122,5 @@ export interface CreateMatchDto {
 export interface UpdateScoreDto {
   homeTeamScoreDisplay?: string;
   awayTeamScoreDisplay?: string;
-  detailedScorecardJson?: Record<string, any>;
+  detailedScorecardJson?: Record<string, unknown>;
 }

@@ -30,8 +30,8 @@ The website communicates with the backend API. Database credentials and queries 
 
 ### Requirements
 
-- Node.js and npm
-- The SportLK backend for live data; preview mode is available without an admin session
+- Node.js 20.9 or later and npm
+- The SportLK backend and an admin account. Every page needs a signed-in admin.
 
 Install dependencies:
 
@@ -39,7 +39,7 @@ Install dependencies:
 npm ci
 ```
 
-Set `NEXT_PUBLIC_API_URL` in `.env.local` to the backend API URL. The default local URL is `http://localhost:3000/api/v1`.
+Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to the backend API URL, including `/api/v1`. Restart the server after changing it.
 
 Start the development server:
 
@@ -57,6 +57,42 @@ Open [http://localhost:3001](http://localhost:3001).
 | `npm run build` | Build the production app |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm run typecheck` | Check types |
+| `npm test` | Run the unit and component tests |
+| `npm run test:e2e` | Run the browser tests (see below) |
+
+## 🧪 Tests
+
+`npm test` needs nothing else running. The browser tests drive the real site and API. They create and delete data, so they only accept an API on this computer.
+
+1. Start a backend on port 3105 against a disposable database (`npm run test:db:up` in the backend), with `CORS_ORIGIN=http://localhost:3201`, `AUTH_RATE_LIMIT=60` and `ADMIN_EMAIL` / `ADMIN_PASSWORD` for a test admin.
+2. Build the site with `NEXT_PUBLIC_API_URL=http://localhost:3105/api/v1`, then run `npx next start --port 3201`.
+3. Run `npm run test:e2e` with `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` set to that admin. Set `E2E_BROWSER_CHANNEL=msedge` or `chrome` to use an installed browser.
+
+## ☁️ Deploy to Vercel
+
+Deploy the backend first and check that `https://<backend>/api/v1/health/ready` answers.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `./` (this repository) |
+| Framework preset | Next.js |
+| Install command | `npm ci` |
+| Build command | `npm run build` |
+| Output directory | Default |
+
+Add this environment variable for both Production and Preview:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | `https://<backend>/api/v1` |
+| `NEXT_PUBLIC_WS_URL` | Only if WebSockets use another host |
+
+The build stops with an explanation if the address is missing, points at a local computer or is not HTTPS. The address is fixed at build time, so redeploy after changing it. Variables starting with `NEXT_PUBLIC_` are visible to everyone: never put a password, secret or database address in one.
+
+Then add the site's address to `CORS_ORIGIN` on the backend. For preview deployments add a pattern such as `https://<project>-*.vercel.app`.
+
+After deploying, check sign-in, a page refresh on `/users`, one change (for example a venue), live scores on `/matches`, sign-out, and the browser console for blocked requests.
 
 ## 🔗 SportLK repositories
 

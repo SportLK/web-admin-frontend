@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
 import { TeamDetailModal } from '@/components/TeamDetailModal';
 import { SuspendTeamModal } from '@/components/SuspendTeamModal';
-import { Team } from '@/data/mockData';
+import { Team } from '@/types/team';
 import { adminApi, RegisteredPlayer } from '@/services/adminApi';
+import { errorMessage } from '@/lib/api';
+import { useResource } from '@/lib/use-resource';
 import { Plus } from 'lucide-react';
 
+const loadTeams = () => adminApi.getTeams();
+
 export default function TeamsPage() {
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: teams,
+    error: loadError,
+    loading,
+    reload: fetchLiveTeams,
+  } = useResource<Team[]>(loadTeams, [], { refreshMs: 10000 });
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedTeamForView, setSelectedTeamForView] = useState<Team | null>(null);
@@ -28,28 +37,8 @@ export default function TeamsPage() {
   const [createError, setCreateError] = useState('');
   const [creatingTeam, setCreatingTeam] = useState(false);
 
-  const fetchLiveTeams = useCallback(async () => {
-    try {
-      const data = await adminApi.getTeams();
-      setTeams(Array.isArray(data) ? data : []);
-    } catch {
-      // Keep last known teams
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchLiveTeams();
-    const interval = setInterval(fetchLiveTeams, 10000);
-    return () => clearInterval(interval);
-  }, [fetchLiveTeams]);
-
-  useEffect(() => {
-    if (managerSearch.trim().length < 2) {
-      setManagerResults([]);
-      return;
-    }
+    if (managerSearch.trim().length < 2) return;
     const timer = setTimeout(
       () =>
         adminApi
@@ -74,7 +63,7 @@ export default function TeamsPage() {
       setNewTeam({ teamName: '', sportType: 'FUTSAL', primaryLocationCity: '', teamBio: '' });
       await fetchLiveTeams();
     } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Could not create the team.');
+      setCreateError(errorMessage(error, 'Could not create the team.'));
     } finally {
       setCreatingTeam(false);
     }
@@ -93,48 +82,15 @@ export default function TeamsPage() {
     });
   }, [teams, searchQuery]);
 
-  const handleConfirmSuspension = async (
-    teamId: string,
-    reason: string,
-    duration: string,
-    notes: string,
-  ) => {
-    try {
-      await adminApi.suspendTeam(teamId, { reason, duration, notes });
-      await fetchLiveTeams();
-      if (selectedTeamForView?.id === teamId) {
-        const refreshed = await adminApi.getTeamDetail(teamId);
-        setSelectedTeamForView(refreshed);
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not suspend team.');
-    }
+  const refreshTeam = async (teamId: string) => {
+    const [detail] = await Promise.all([adminApi.getTeamDetail(teamId), fetchLiveTeams()]);
+    setSelectedTeamForView((open) => (open?.id === teamId ? detail : open));
   };
 
-  const handleReactivateTeam = async (teamId: string) => {
-    try {
-      await adminApi.reactivateTeam(teamId);
-      await fetchLiveTeams();
-      if (selectedTeamForView?.id === teamId) {
-        const refreshed = await adminApi.getTeamDetail(teamId);
-        setSelectedTeamForView(refreshed);
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not reactivate team.');
-    }
-  };
-
-  const handleRemoveMember = async (teamId: string, memberId: string) => {
-    try {
-      await adminApi.removeMember(teamId, memberId);
-      await fetchLiveTeams();
-      if (selectedTeamForView?.id === teamId) {
-        const refreshed = await adminApi.getTeamDetail(teamId);
-        setSelectedTeamForView(refreshed);
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not remove member.');
-    }
+  /** Runs a moderation action from the open team; the modal shows what went wrong. */
+  const runTeamAction = async (teamId: string, action: () => Promise<unknown>) => {
+    await action();
+    await refreshTeam(teamId);
   };
 
   return (
@@ -156,6 +112,8 @@ export default function TeamsPage() {
             Add team
           </button>
         </div>
+
+        <LoadError message={loadError} onRetry={fetchLiveTeams} />
 
         {/* Search Input */}
         <div>
@@ -192,7 +150,11 @@ export default function TeamsPage() {
                 ) : filteredTeams.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-12 text-center text-[#64748B]">
-                      No teams match your search criteria.
+                      {teams.length > 0
+                        ? 'No teams match your search criteria.'
+                        : loadError
+                        ? 'Teams could not be loaded.'
+                        : 'No teams registered yet.'}
                     </td>
                   </tr>
                 ) : (
@@ -233,29 +195,32 @@ export default function TeamsPage() {
       </AdminShell>
 
       <TeamDetailModal
+        key={selectedTeamForView?.id ?? 'closed'}
         team={selectedTeamForView}
         onClose={() => setSelectedTeamForView(null)}
         onOpenSuspension={(team) => {
           setSelectedTeamForView(null);
           setSelectedTeamForSuspension(team);
         }}
-        onReactivateTeam={handleReactivateTeam}
-        onRemoveMember={handleRemoveMember}
-        onRequestPlayer={async (teamId, userId) => {
-          try {
-            await adminApi.requestPlayerToJoin(teamId, userId);
-            alert('Join request saved.');
-          } catch (error) {
-            alert(error instanceof Error ? error.message : 'Could not create the join request.');
-          }
-        }}
+        onReactivateTeam={(teamId) => runTeamAction(teamId, () => adminApi.reactivateTeam(teamId))}
+        onRemoveMember={(teamId, memberId) =>
+          runTeamAction(teamId, () => adminApi.removeMember(teamId, memberId))
+        }
+        onRequestPlayer={(teamId, userId) =>
+          runTeamAction(teamId, () => adminApi.requestPlayerToJoin(teamId, userId))
+        }
+        onSquadChanged={refreshTeam}
       />
 
-      <SuspendTeamModal
-        team={selectedTeamForSuspension}
-        onClose={() => setSelectedTeamForSuspension(null)}
-        onConfirmSuspension={handleConfirmSuspension}
-      />
+      {selectedTeamForSuspension && (
+        <SuspendTeamModal
+          team={selectedTeamForSuspension}
+          onClose={() => setSelectedTeamForSuspension(null)}
+          onConfirmSuspension={(teamId, reason, duration, notes) =>
+            runTeamAction(teamId, () => adminApi.suspendTeam(teamId, { reason, duration, notes }))
+          }
+        />
+      )}
 
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
@@ -320,7 +285,7 @@ export default function TeamsPage() {
                 className="mt-1 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
               />
             </label>
-            {!selectedManager && managerResults.length > 0 && (
+            {!selectedManager && managerSearch.trim().length >= 2 && managerResults.length > 0 && (
               <div className="max-h-36 overflow-auto rounded-lg border border-[#EAEDF1]">
                 {managerResults.map((player) => (
                   <button

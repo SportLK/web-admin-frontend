@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { apiRequest } from '@/lib/api';
 import { clearAdminSession, storeAdminSession } from '@/lib/admin-auth';
@@ -45,7 +46,7 @@ export default function AdminLoginPage() {
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-[#EAEDF1] bg-white p-8 shadow-xs">
         <div className="flex items-center gap-3.5 mb-2">
           <div className="w-11 h-11 rounded-xl bg-white border border-[#EAEDF1] overflow-hidden flex items-center justify-center shrink-0">
-            <img src="/logo.jpeg" alt="SportLK" className="w-full h-full object-contain" />
+            <Image src="/logo.jpeg" alt="SportLK" width={44} height={44} className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-lg font-bold text-[#0F172A] tracking-tight">SportLK</h1>

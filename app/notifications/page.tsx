@@ -1,13 +1,19 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { AdminNotificationItem, platformAdminApi } from '@/services/platformAdminApi';
 import { Plus, X } from 'lucide-react';
 
 export default function NotificationsPage() {
-  const [items, setItems] = useState<AdminNotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: items,
+    error,
+    loading,
+    reload: loadNotifications,
+  } = useResource<AdminNotificationItem[]>(platformAdminApi.getAdminNotifications, []);
   const [composeOpen, setComposeOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<AdminNotificationItem | null>(null);
   const [title, setTitle] = useState('');
@@ -20,21 +26,6 @@ export default function NotificationsPage() {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
-
-  const loadNotifications = useCallback(async () => {
-    try {
-      const data = await platformAdminApi.getAdminNotifications();
-      setItems(Array.isArray(data) ? data : []);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
 
   const handleBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,6 +91,8 @@ export default function NotificationsPage() {
         </button>
       </div>
 
+      <LoadError message={error} onRetry={loadNotifications} />
+
       {/* Table Card */}
       <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
         <div className="overflow-x-auto">
@@ -123,7 +116,9 @@ export default function NotificationsPage() {
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
-                    No announcements sent yet. Use &ldquo;Compose notification&rdquo; to broadcast one.
+                    {error
+                      ? 'Announcements could not be loaded.'
+                      : 'No announcements sent yet. Use “Compose notification” to broadcast one.'}
                   </td>
                 </tr>
               ) : (
@@ -179,7 +174,7 @@ export default function NotificationsPage() {
               <label className="block text-xs font-semibold text-[#334155] mb-1.5">Audience</label>
               <select
                 value={audience}
-                onChange={(e) => setAudience(e.target.value as any)}
+                onChange={(e) => setAudience(e.target.value as typeof audience)}
                 className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs text-[#0F172A]"
               >
                 <option value="ALL">All active users</option>

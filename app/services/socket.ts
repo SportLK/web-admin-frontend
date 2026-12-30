@@ -1,70 +1,58 @@
 import { io, Socket } from 'socket.io-client';
+import { WS_URL } from '../../lib/config';
+import { Match, MatchScorecard } from '../types';
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:3000';
+export interface ScoreUpdatedEvent {
+  matchId: string;
+  score: MatchScorecard;
+  timestamp: string;
+}
 
+export interface StatusChangedEvent {
+  matchId: string;
+  match: Match;
+  timestamp: string;
+}
+
+/**
+ * One shared connection. Socket.IO keeps retrying on its own; every `on…`
+ * method returns a function that removes only the listener it added.
+ */
 class AdminSocketService {
   private socket: Socket | null = null;
 
-  connect(): Socket {
-    if (!this.socket && typeof window !== 'undefined') {
-      this.socket = io(WS_URL, {
-        transports: ['websocket'],
-        autoConnect: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000,
-      });
-
-      this.socket.on('connect', () => {
-        console.log('⚡ Admin connected to SportLK WebSocket Gateway:', this.socket?.id);
-      });
-
-      this.socket.on('disconnect', (reason) => {
-        console.log('WebSocket disconnected:', reason);
-      });
-    }
-
-    return this.socket as Socket;
+  private connect(): Socket {
+    this.socket ??= io(WS_URL, {
+      transports: ['websocket'],
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 15000,
+    });
+    return this.socket;
   }
 
-  joinMatch(matchId: string, onMatchData?: (data: any) => void) {
-    const s = this.connect();
-    if (s) {
-      s.emit('joinMatch', { matchId });
-      if (onMatchData) {
-        s.off('matchData');
-        s.on('matchData', onMatchData);
-      }
-    }
+  private listen<T>(event: string, callback: (payload: T) => void): () => void {
+    const socket = this.connect();
+    socket.on(event, callback as (payload: unknown) => void);
+    return () => {
+      socket.off(event, callback as (payload: unknown) => void);
+    };
   }
 
-  onScoreUpdated(callback: (payload: { matchId: string; score: any; timestamp: string }) => void) {
-    const s = this.connect();
-    if (s) {
-      s.off('scoreUpdated');
-      s.on('scoreUpdated', callback);
-    }
+  onScoreUpdated(callback: (payload: ScoreUpdatedEvent) => void) {
+    return this.listen('scoreUpdated', callback);
   }
 
-  onStatusChanged(callback: (payload: { matchId: string; match: any; timestamp: string }) => void) {
-    const s = this.connect();
-    if (s) {
-      s.off('matchStatusChanged');
-      s.on('matchStatusChanged', callback);
-    }
+  onStatusChanged(callback: (payload: StatusChangedEvent) => void) {
+    return this.listen('matchStatusChanged', callback);
   }
 
-  broadcastScoreUpdate(matchId: string, score: any) {
-    const s = this.connect();
-    if (s) {
-      s.emit('updateScore', { matchId, score });
-    }
-  }
-
-  disconnect() {
-    if (this.socket) {
-      this.socket.disconnect();
-      this.socket = null;
-    }
+  /** Runs after a dropped connection comes back, when events may have been missed. */
+  onReconnected(callback: () => void) {
+    const { io: manager } = this.connect();
+    manager.on('reconnect', callback);
+    return () => {
+      manager.off('reconnect', callback);
+    };
   }
 }
 

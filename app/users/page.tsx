@@ -1,13 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
+import { LoadError } from '@/components/LoadError';
+import { useResource } from '@/lib/use-resource';
 import { PlatformUser, platformAdminApi } from '@/services/platformAdminApi';
 import { X } from 'lucide-react';
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<PlatformUser[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: users,
+    error,
+    loading,
+    reload,
+    setData: setUsers,
+  } = useResource<PlatformUser[]>(platformAdminApi.getUsers, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'suspended' | 'disabled'>('ALL');
   const [selectedUser, setSelectedUser] = useState<PlatformUser | null>(null);
@@ -18,21 +25,6 @@ export default function UsersPage() {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
-
-  const loadUsers = useCallback(async () => {
-    try {
-      const data = await platformAdminApi.getUsers();
-      setUsers(Array.isArray(data) ? data : []);
-    } catch {
-      showToast('Failed to load users from database');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -102,6 +94,8 @@ export default function UsersPage() {
         <p className="text-sm text-[#64748B] mt-1">Manage accounts and workspace access.</p>
       </div>
 
+      <LoadError message={error} onRetry={reload} />
+
       {/* Filters Row */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <input
@@ -113,7 +107,7 @@ export default function UsersPage() {
         />
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as any)}
+          onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
           className="w-full sm:w-80 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10"
         >
           <option value="ALL">All statuses</option>
@@ -149,7 +143,9 @@ export default function UsersPage() {
               ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
-                    No accounts match your filter criteria.
+                    {error && users.length === 0
+                      ? 'Accounts could not be loaded.'
+                      : 'No accounts match your filter criteria.'}
                   </td>
                 </tr>
               ) : (

@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/api';
-import { AdminOrganizerApplication, AdminTournament, AdminTournamentReport, TournamentReportStatus, TournamentStatus } from '../types/tournamentAdmin';
+import { AdminOrganizerApplication, AdminTournament, AdminTournamentReport, TournamentReportStatus } from '../types/tournamentAdmin';
 
 type ApiRoleApplication = {
   id: string; userId: string; requestedRole: string; justificationNotes?: string | null;
