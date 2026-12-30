@@ -31,7 +31,7 @@ The website communicates with the backend API. Database credentials and queries 
 ### Requirements
 
 - Node.js 20.9 or later and npm
-- The SportLK backend and an admin account. Every page needs a signed-in admin.
+- The SportLK backend and an admin account (`npm run admin:create` in the backend). Every page needs a signed-in admin.
 
 Install dependencies:
 
@@ -65,7 +65,7 @@ Open [http://localhost:3001](http://localhost:3001).
 
 `npm test` needs nothing else running. The browser tests drive the real site and API. They create and delete data, so they only accept an API on this computer.
 
-1. Start a backend on port 3105 against a disposable database (`npm run test:db:up` in the backend), with `CORS_ORIGIN=http://localhost:3201`, `AUTH_RATE_LIMIT=60` and `ADMIN_EMAIL` / `ADMIN_PASSWORD` for a test admin.
+1. Start a backend on port 3105 against a disposable database (`npm run test:db:up` in the backend), with `CORS_ORIGIN=http://localhost:3201`, `AUTH_RATE_LIMIT=60`. Create a test admin there with `npm run admin:create`.
 2. Build the site with `NEXT_PUBLIC_API_URL=http://localhost:3105/api/v1`, then run `npx next start --port 3201`.
 3. Run `npm run test:e2e` with `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` set to that admin. Set `E2E_BROWSER_CHANNEL=msedge` or `chrome` to use an installed browser.
 
@@ -93,6 +93,14 @@ The build stops with an explanation if the address is missing, points at a local
 Then add the site's address to `CORS_ORIGIN` on the backend. For preview deployments add a pattern such as `https://<project>-*.vercel.app`.
 
 After deploying, check sign-in, a page refresh on `/users`, one change (for example a venue), live scores on `/matches`, sign-out, and the browser console for blocked requests.
+
+## ☁️ Deploy to AWS Amplify
+
+`amplify.yml` and `deploy-amplify.ps1` build a static export (`STATIC_EXPORT=true`) into `out`. `NEXT_PUBLIC_API_URL` has to be a public HTTPS address here too.
+
+An export cannot send the security headers from `next.config.ts`. Add them under **Hosting → Custom headers** in the Amplify console; `lib/deployment-env.ts` lists them.
+
+Set the backend's `PASSWORD_RESET_URL` to `https://<this site>/reset-password` wherever the site is hosted.
 
 ## 🔗 SportLK repositories
 

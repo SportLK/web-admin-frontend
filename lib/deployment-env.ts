@@ -8,7 +8,7 @@ const LOCAL_HOST = /^(localhost|127\.|0\.0\.0\.0|\[?::1\]?$|10\.|192\.168\.|172\
  */
 export function assertDeployableEnv(env: Env): void {
   const problems: string[] = [];
-  const onVercel = Boolean(env.VERCEL);
+  const isHosted = Boolean(env.VERCEL) || env.STATIC_EXPORT === 'true';
 
   const check = (name: string, protocols: string[], required: boolean) => {
     const value = env[name]?.trim();
@@ -23,9 +23,9 @@ export function assertDeployableEnv(env: Env): void {
       problems.push(`${name} is not a valid URL.`);
       return;
     }
-    if (!onVercel) return;
+    if (!isHosted) return;
     if (LOCAL_HOST.test(url.hostname)) problems.push(`${name} points to a local address (${url.hostname}).`);
-    else if (!protocols.includes(url.protocol)) problems.push(`${name} must use ${protocols[0]}// on Vercel.`);
+    else if (!protocols.includes(url.protocol)) problems.push(`${name} must use ${protocols[0]}// on a hosted site.`);
   };
 
   check('NEXT_PUBLIC_API_URL', ['https:'], true);
@@ -48,7 +48,8 @@ export function securityHeaders(env: Env, isDev: boolean) {
     `${secure ? 'wss' : 'ws'}://${ws.host}`,
     'https://nominatim.openstreetmap.org',
   ]);
-  if (isDev) connect.add('ws:');
+  // In development the site may be opened from a phone through the computer's LAN address.
+  if (isDev) ['http:', 'ws:'].forEach((source) => connect.add(source));
 
   const csp = [
     "default-src 'self'",

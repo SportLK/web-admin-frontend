@@ -11,6 +11,7 @@ describe('assertDeployableEnv', () => {
     [{ VERCEL: '1', NEXT_PUBLIC_API_URL: 'http://localhost:3000/api/v1' }, /local address/],
     [{ VERCEL: '1', NEXT_PUBLIC_API_URL: 'http://10.255.161.222:3000/api/v1' }, /local address/],
     [{ VERCEL: '1', NEXT_PUBLIC_API_URL: 'http://api.example.com/api/v1' }, /must use https/],
+    [{ STATIC_EXPORT: 'true', NEXT_PUBLIC_API_URL: 'http://192.168.1.5:3000/api/v1' }, /local address/],
     [{ VERCEL: '1', NEXT_PUBLIC_API_URL: API, NEXT_PUBLIC_WS_URL: 'ws://api.example.com' }, /NEXT_PUBLIC_WS_URL must use https/],
   ])('refuses %j', (env, message) => {
     expect(() => assertDeployableEnv(env)).toThrow(message);

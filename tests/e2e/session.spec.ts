@@ -38,6 +38,22 @@ test('admin signs in and out; wrong passwords and players are refused', async ({
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('the password reset page needs no sign-in and explains a bad link', async ({ page }) => {
+  await page.goto('/reset-password');
+  await expect(page.getByText('This reset link is missing its token.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update password' })).toBeDisabled();
+
+  await page.goto('/reset-password?token=not-a-real-token');
+  const fields = page.locator('input[autocomplete="new-password"]');
+  await fields.nth(0).fill('New-Password-1');
+  await fields.nth(1).fill('Different-Password-1');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('The passwords do not match.')).toBeVisible();
+  await fields.nth(1).fill('New-Password-1');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('This password reset link is invalid or expired.')).toBeVisible();
+});
+
 test('the site sends its security headers', async ({ request }) => {
   const headers = (await request.get('/login')).headers();
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");

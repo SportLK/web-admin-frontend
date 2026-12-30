@@ -1,10 +1,12 @@
-const LOCAL_API_URL = 'http://localhost:3000/api/v1';
+/** In development the API runs on the computer that serves this page. */
+const localApiUrl = () =>
+  `http://${typeof window === 'undefined' ? 'localhost' : window.location.hostname}:3000/api/v1`;
 
 function resolveApiUrl(): string {
   // next.config.ts refuses to build for production without this variable, so
-  // the localhost default only ever applies to `next dev` and to tests.
+  // the local default only ever applies to `next dev` and to tests.
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
-  return (configured || LOCAL_API_URL).replace(/\/+$/, '');
+  return (configured || localApiUrl()).replace(/\/+$/, '');
 }
 
 export const API_URL = resolveApiUrl();

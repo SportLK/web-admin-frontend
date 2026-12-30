@@ -19,9 +19,6 @@ export const tournamentAdminApi = {
   deleteTournament(id: string): Promise<{ success: boolean }> {
     return apiRequest(`/admin/tournaments/${id}`, { method: 'DELETE' });
   },
-  seedDemo(): Promise<{ success: boolean; message: string }> {
-    return apiRequest('/admin/tournaments/seed-demo', { method: 'POST' });
-  },
   async getReports(status?: TournamentReportStatus): Promise<AdminTournamentReport[]> {
     const backendStatus = status === 'PENDING' ? 'OPEN' : status === 'INVESTIGATING' ? 'IN_REVIEW' : status;
     const rows = await apiRequest<Array<Record<string, unknown>>>(`/admin/tournaments/reports${backendStatus ? `?status=${backendStatus}` : ''}`, { cache: 'no-store' });
