@@ -90,16 +90,16 @@ export default function RoleApplicationsPage() {
     <>
       <AdminShell breadcrumbs={[{ label: 'Role applications' }]}>
         {toastMessage && (
-          <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#111A2B] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+          <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-strong px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
             {toastMessage}
           </div>
         )}
 
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             Role applications
           </h1>
-          <p className="text-sm text-[#64748B] mt-1">
+          <p className="text-sm text-muted mt-1">
             Review requests before granting additional workspace access.
           </p>
         </div>
@@ -113,12 +113,12 @@ export default function RoleApplicationsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search applicants..."
-            className="w-full sm:w-72 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#111A2B]"
+            className="w-full sm:w-72 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs text-ink placeholder:text-faint focus:outline-none focus:border-ink"
           />
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="w-full sm:w-96 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A]"
+            className="w-full sm:w-96 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink"
           >
             <option value="ALL">All statuses</option>
             <option value="PENDING">Pending</option>
@@ -128,11 +128,11 @@ export default function RoleApplicationsPage() {
         </div>
 
         {/* Table Card */}
-        <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
+        <div className="rounded-xl border border-line bg-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#EAEDF1] text-[10.5px] font-semibold uppercase tracking-wider text-[#8A94A6]">
+                <tr className="bg-subtle border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-muted">
                   <th className="px-6 py-3.5">APPLICANT</th>
                   <th className="px-6 py-3.5">REQUESTED ROLE</th>
                   <th className="px-6 py-3.5">SUBMITTED</th>
@@ -140,16 +140,16 @@ export default function RoleApplicationsPage() {
                   <th className="px-6 py-3.5 text-right">ACTION</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF1F5] text-xs">
+              <tbody className="divide-y divide-line text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                    <td colSpan={5} className="px-6 py-12 text-center text-muted">
                       Loading applications…
                     </td>
                   </tr>
                 ) : filteredApplications.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                    <td colSpan={5} className="px-6 py-12 text-center text-muted">
                       {loadError && applications.length === 0
                         ? 'Applications could not be loaded.'
                         : 'No role applications found.'}
@@ -171,28 +171,28 @@ export default function RoleApplicationsPage() {
                         : 'Rejected';
                     const statusColor =
                       app.status === 'APPROVED'
-                        ? 'text-[#4D7C0F]'
+                        ? 'text-accent'
                         : app.status === 'REJECTED'
-                        ? 'text-rose-600'
-                        : 'text-[#B45309]';
+                        ? 'text-danger'
+                        : 'text-warning';
 
                     return (
-                      <tr key={app.id} className="hover:bg-[#FAFBFD] transition-colors">
+                      <tr key={app.id} className="hover:bg-subtle transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-[#E9EEF5] text-[#334155] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-tint text-ink-soft font-semibold text-[11px] flex items-center justify-center shrink-0">
                               {getInitials(applicantName)}
                             </div>
                             <div>
-                              <p className="font-semibold text-[#0F172A]">{applicantName}</p>
-                              <p className="text-[11px] text-[#64748B] mt-0.5">
+                              <p className="font-semibold text-ink">{applicantName}</p>
+                              <p className="text-[11px] text-muted mt-0.5">
                                 {app.organization || 'Player account'}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-[#334155]">{roleLabel}</td>
-                        <td className="px-6 py-4 text-[#334155]">
+                        <td className="px-6 py-4 text-ink-soft">{roleLabel}</td>
+                        <td className="px-6 py-4 text-ink-soft">
                           {formatDate(app.createdAt)}
                         </td>
                         <td className={`px-6 py-4 font-semibold ${statusColor}`}>
@@ -205,7 +205,7 @@ export default function RoleApplicationsPage() {
                               setReviewModalApp(app);
                               setAdminFeedback(app.adminFeedback || '');
                             }}
-                            className="rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                            className="rounded-lg border border-line bg-surface hover:bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors"
                           >
                             Review
                           </button>
@@ -221,58 +221,58 @@ export default function RoleApplicationsPage() {
       </AdminShell>
 
       {reviewModalApp && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-[#EAEDF1] max-w-lg w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between border-b border-[#EEF1F5] pb-3">
+        <div className="fixed inset-0 z-50 bg-scrim flex items-center justify-center p-4">
+          <div className="bg-surface rounded-xl border border-line max-w-lg w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between border-b border-line pb-3">
               <div>
-                <p className="text-[10.5px] font-semibold text-[#4D7C0F] uppercase tracking-wider">
+                <p className="text-[10.5px] font-semibold text-accent uppercase tracking-wider">
                   {reviewModalApp.requestedRole === 'TEAM_MANAGER'
                     ? 'TEAM MANAGER APPLICATION'
                     : 'TOURNAMENT ORGANIZER APPLICATION'}
                 </p>
-                <h3 className="text-base font-bold text-[#0F172A] mt-0.5">
+                <h3 className="text-base font-bold text-ink mt-0.5">
                   {reviewModalApp.organization || reviewModalApp.user?.displayName || reviewModalApp.user?.fullName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setReviewModalApp(null)}
-                className="p-1 rounded-md text-[#64748B] hover:bg-[#F3F5F8]"
+                className="p-1 rounded-md text-muted hover:bg-subtle"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F8FAFC] p-3.5 rounded-lg border border-[#EEF1F5]">
+            <div className="grid grid-cols-2 gap-3 text-xs bg-subtle p-3.5 rounded-lg border border-line">
               <div>
-                <span className="text-[#94A3B8] block text-[10px] uppercase font-semibold">
+                <span className="text-faint block text-[10px] uppercase font-semibold">
                   Applicant
                 </span>
-                <span className="font-semibold text-[#0F172A]">
+                <span className="font-semibold text-ink">
                   {reviewModalApp.user?.displayName || reviewModalApp.user?.fullName}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block text-[10px] uppercase font-semibold">
+                <span className="text-faint block text-[10px] uppercase font-semibold">
                   Email
                 </span>
-                <span className="font-semibold text-[#0F172A] truncate block">
+                <span className="font-semibold text-ink truncate block">
                   {reviewModalApp.user?.email}
                 </span>
               </div>
             </div>
 
             <div>
-              <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider block mb-1">
+              <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-1">
                 Experience &amp; Background
               </span>
-              <p className="text-xs text-[#334155] leading-relaxed bg-[#F8FAFC] p-3.5 rounded-lg border border-[#EEF1F5] whitespace-pre-line">
+              <p className="text-xs text-ink-soft leading-relaxed bg-subtle p-3.5 rounded-lg border border-line whitespace-pre-line">
                 {reviewModalApp.experience || 'No additional notes provided.'}
               </p>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#334155] block mb-1.5">
+              <label className="text-xs font-semibold text-ink-soft block mb-1.5">
                 Review feedback
               </label>
               <textarea
@@ -280,15 +280,15 @@ export default function RoleApplicationsPage() {
                 value={adminFeedback}
                 onChange={(e) => setAdminFeedback(e.target.value)}
                 placeholder="Optional feedback sent to the applicant..."
-                className="w-full rounded-lg border border-[#E2E6EC] p-3 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-line p-3 text-xs text-ink"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-[#EEF1F5]">
+            <div className="flex items-center justify-between pt-3 border-t border-line">
               <button
                 type="button"
                 onClick={() => setReviewModalApp(null)}
-                className="rounded-lg border border-[#E2E6EC] px-4 py-2 text-xs font-semibold text-[#334155]"
+                className="rounded-lg border border-line px-4 py-2 text-xs font-semibold text-ink-soft"
               >
                 Close
               </button>
@@ -299,7 +299,7 @@ export default function RoleApplicationsPage() {
                   type="button"
                   onClick={() => handleReview('REJECTED')}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-4 py-2 text-xs font-semibold"
+                  className="rounded-lg border border-danger-line text-danger hover:bg-danger-soft px-4 py-2 text-xs font-semibold"
                 >
                   Decline
                 </button>
@@ -307,13 +307,13 @@ export default function RoleApplicationsPage() {
                   type="button"
                   onClick={() => handleReview('APPROVED')}
                   disabled={isSubmitting}
-                  className="rounded-lg bg-[#111A2B] hover:bg-[#1E293B] text-white px-4 py-2 text-xs font-semibold"
+                  className="rounded-lg bg-strong hover:bg-strong-hover text-white px-4 py-2 text-xs font-semibold"
                 >
                   Approve access
                 </button>
               </div>
               ) : (
-                <span className="text-xs font-semibold text-[#64748B]">
+                <span className="text-xs font-semibold text-muted">
                   Already {reviewModalApp.status === 'APPROVED' ? 'approved' : 'declined'}
                 </span>
               )}

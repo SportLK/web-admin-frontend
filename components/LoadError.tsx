@@ -6,7 +6,7 @@ export function LoadError({ message, onRetry }: { message: string | null; onRetr
   return (
     <div
       role="alert"
-      className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center justify-between gap-3"
+      className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning flex items-center justify-between gap-3"
     >
       <span>{message}</span>
       <button type="button" onClick={onRetry} className="font-semibold underline hover:no-underline shrink-0">

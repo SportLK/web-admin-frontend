@@ -20,10 +20,13 @@ vi.mock('@/app/venues/components/VenueMapPicker', () => ({ VenueMapPicker: () =>
 import AdminLoginPage from '@/app/login/page';
 import MatchesPage from '@/app/matches/page';
 import ReportsPage from '@/app/reports/page';
+import TeamsPage from '@/app/teams/page';
+import TournamentsPage from '@/app/tournaments/page';
 import UsersPage from '@/app/users/page';
 import VenuesPage from '@/app/venues/page';
 import { SuspendTeamModal } from '@/components/SuspendTeamModal';
 import { getAdminAccessToken, storeAdminSession } from '@/lib/admin-auth';
+import { THEME_KEY, THEME_SCRIPT } from '@/lib/theme-script';
 import type { Team } from '@/types/team';
 
 type Reply = [status: number, body: unknown];
@@ -65,6 +68,111 @@ describe('login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('does not have admin access');
     expect(getAdminAccessToken()).toBeUndefined();
   });
+
+  it('shows and hides the password', async () => {
+    render(<AdminLoginPage />);
+    const password = screen.getByLabelText('Password');
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('asks for a reset link without signing in', async () => {
+    window.localStorage.clear();
+    let sent: unknown;
+    routes['POST /auth/forgot-password'] = (init) => {
+      sent = JSON.parse(String(init?.body));
+      return [201, { message: 'If an account exists for that email, a reset link will be sent.' }];
+    };
+    render(<AdminLoginPage />);
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('a reset link will be sent');
+    expect(sent).toEqual({ email: 'ada@example.com' });
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('theme', () => {
+  const shown = () => document.documentElement.getAttribute('data-theme');
+  const startUp = () => new Function(THEME_SCRIPT)();
+
+  it('follows the computer until the admin chooses, then remembers the choice', async () => {
+    const system = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) => Object.assign(new EventTarget(), { matches: true, media }) as MediaQueryList);
+    startUp();
+    expect(shown()).toBe('dark');
+
+    render(<AdminLoginPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    expect(shown()).toBe('light');
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('light');
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+
+    document.documentElement.removeAttribute('data-theme');
+    startUp();
+    expect(shown()).toBe('light');
+    system.mockRestore();
+  });
+});
+
+describe('teams', () => {
+  const team = (id: string, name: string, more = {}) => ({
+    id, name, location: 'Galle', sport: 'Futsal', status: 'Active', bio: '', initials: 'LI', createdAt: '', membersCount: 0,
+    matchesPlayed: 0, winsCount: 0, squad: [], manager: { id: '4', name: 'Mina', email: 'mina@example.com', phone: '', joinedDate: '' }, ...more,
+  });
+
+  it('cannot create teams, and filters the list', async () => {
+    routes['GET /admin/teams'] = [200, [team('1', 'Lions'), team('2', 'Tigers', { sport: 'Cricket', status: 'Suspended' })]];
+    render(<TeamsPage />);
+    await screen.findByText('Lions');
+    expect(screen.queryByRole('button', { name: /add team|create team/i })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Filter by sport'), 'Cricket');
+    expect(screen.queryByText('Lions')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'Active');
+    expect(screen.getByText('No teams match your search criteria.')).toBeInTheDocument();
+  });
+
+  it('deletes only after confirming, and shows why the API refused', async () => {
+    routes['GET /admin/teams'] = [200, [team('1', 'Lions')]];
+    routes['GET /admin/teams/1/join-requests'] = [200, []];
+    let calls = 0;
+    routes['DELETE /admin/teams/1'] = () => {
+      calls += 1;
+      if (calls === 1) return [409, { message: 'This team has match results. Suspend the team instead' }];
+      routes['GET /admin/teams'] = [200, []];
+      return [200, { success: true }];
+    };
+    render(<TeamsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'View' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Team' }));
+    expect(calls).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Suspend the team instead');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Team' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+    expect(await screen.findByText('No teams registered yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Lions')).not.toBeInTheDocument();
+  });
+});
+
+it('shows an event in full, with its organizer and teams, and no way to create or approve one', async () => {
+  const cup = {
+    id: '8', tournamentName: 'Galle Cup', sportType: 'FUTSAL', tournamentFormat: 'ROUND_ROBIN', tournamentStatus: 'OPEN_FOR_REGISTRATION',
+    organizer: { id: '3', displayName: 'Olivia', email: 'olivia@example.com' }, minParticipatingTeams: 2, maxParticipatingTeams: 8,
+    registrationFee: 1500, startDate: '2030-01-10', endDate: '2030-01-12', startTime: '18:30', description: 'Night league', rules: 'No spikes', createdAt: '2029-12-01',
+  };
+  routes['GET /admin/tournaments'] = [200, [cup]];
+  routes['GET /tournaments/8'] = [200, { ...cup, registrations: [{ id: '1', registrationStatus: 'CONFIRMED', team: { id: '1', teamName: 'Lions' } }] }];
+  render(<TournamentsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Manage' }));
+  const dialog = within(screen.getByRole('dialog'));
+  for (const text of ['olivia@example.com', '18:30', 'Night league', 'No spikes', 'LKR 1,500']) expect(dialog.getByText(text)).toBeInTheDocument();
+  expect(await dialog.findByText('Lions')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Delete tournament' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /create|approve/i })).not.toBeInTheDocument();
 });
 
 describe('protected pages', () => {

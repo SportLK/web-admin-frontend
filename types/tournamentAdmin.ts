@@ -36,6 +36,7 @@ export interface AdminTournament {
     fullName?: string;
     displayName?: string;
     email: string;
+    phoneNumber?: string | null;
   };
   venueId?: string | null;
   venue?: {
@@ -52,10 +53,14 @@ export interface AdminTournament {
   registrationFee: number;
   prizePool?: string | null;
   startDate: string;
+  /** HH:MM in Sri Lanka time. */
+  startTime?: string | null;
   endDate: string;
   registrationDeadline?: string | null;
   description?: string | null;
   rules?: string | null;
+  bannerImageUrl?: string | null;
+  registrations?: Array<{ id: string; registrationStatus: 'PAYMENT_PENDING' | 'CONFIRMED' | 'DISQUALIFIED'; team?: { id: string; teamName: string } }>;
   createdAt: string;
 }
 

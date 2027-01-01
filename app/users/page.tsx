@@ -84,14 +84,14 @@ export default function UsersPage() {
   return (
     <AdminShell breadcrumbs={[{ label: 'Users' }]}>
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#111A2B] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-strong px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">User management</h1>
-        <p className="text-sm text-[#64748B] mt-1">Manage accounts and workspace access.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">User management</h1>
+        <p className="text-sm text-muted mt-1">Manage accounts and workspace access.</p>
       </div>
 
       <LoadError message={error} onRetry={reload} />
@@ -103,29 +103,29 @@ export default function UsersPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by name or email.."
-          className="w-full sm:w-72 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10 focus:border-[#111A2B]"
+          className="w-full sm:w-72 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink"
         />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-          className="w-full sm:w-80 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10"
+          className="w-full sm:w-80 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
         >
           <option value="ALL">All statuses</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
           <option value="disabled">Disabled</option>
         </select>
-        <span className="text-xs text-[#64748B] sm:ml-auto whitespace-nowrap">
+        <span className="text-xs text-muted sm:ml-auto whitespace-nowrap">
           {filteredUsers.length} account{filteredUsers.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {/* Table Card */}
-      <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
+      <div className="rounded-xl border border-line bg-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#EAEDF1] text-[10.5px] font-semibold uppercase tracking-wider text-[#8A94A6]">
+              <tr className="bg-subtle border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-muted">
                 <th className="px-6 py-3.5">USER</th>
                 <th className="px-6 py-3.5">WORKSPACE</th>
                 <th className="px-6 py-3.5">JOINED</th>
@@ -133,16 +133,16 @@ export default function UsersPage() {
                 <th className="px-6 py-3.5 text-right">ACTION</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF1F5] text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted">
                     Loading live accounts…
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted">
                     {error && users.length === 0
                       ? 'Accounts could not be loaded.'
                       : 'No accounts match your filter criteria.'}
@@ -159,32 +159,32 @@ export default function UsersPage() {
                       : 'Active';
                   const statusColor =
                     u.status === 'suspended'
-                      ? 'text-amber-600'
+                      ? 'text-warning'
                       : u.status === 'disabled'
-                      ? 'text-rose-600'
-                      : 'text-[#4D7C0F]';
+                      ? 'text-danger'
+                      : 'text-accent';
 
                   return (
-                    <tr key={u.id} className="hover:bg-[#FAFBFD] transition-colors">
+                    <tr key={u.id} className="hover:bg-subtle transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-[#E9EEF5] text-[#334155] font-semibold text-[11px] flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-tint text-ink-soft font-semibold text-[11px] flex items-center justify-center shrink-0">
                             {getInitials(display)}
                           </div>
                           <div>
-                            <p className="font-semibold text-[#0F172A]">{display}</p>
-                            <p className="text-[11px] text-[#64748B] mt-0.5">{u.email}</p>
+                            <p className="font-semibold text-ink">{display}</p>
+                            <p className="text-[11px] text-muted mt-0.5">{u.email}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-[#334155]">{getWorkspaceLabel(u)}</td>
-                      <td className="px-6 py-4 text-[#334155]">{formatDate(u.createdAt)}</td>
+                      <td className="px-6 py-4 text-ink-soft">{getWorkspaceLabel(u)}</td>
+                      <td className="px-6 py-4 text-ink-soft">{formatDate(u.createdAt)}</td>
                       <td className={`px-6 py-4 font-semibold ${statusColor}`}>{statusLabel}</td>
                       <td className="px-6 py-4 text-right">
                         <button
                           type="button"
                           onClick={() => setSelectedUser(u)}
-                          className="rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                          className="rounded-lg border border-line bg-surface hover:bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors"
                         >
                           Manage
                         </button>
@@ -200,33 +200,33 @@ export default function UsersPage() {
 
       {/* Manage User Modal */}
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-md rounded-xl border border-[#EAEDF1] bg-white p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-base font-bold text-[#0F172A]">
+                <h2 className="text-base font-bold text-ink">
                   {selectedUser.displayName || selectedUser.fullName}
                 </h2>
-                <p className="text-xs text-[#64748B] mt-0.5">{selectedUser.email}</p>
+                <p className="text-xs text-muted mt-0.5">{selectedUser.email}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedUser(null)}
-                className="p-1 rounded-md text-[#64748B] hover:bg-[#F3F5F8]"
+                className="p-1 rounded-md text-muted hover:bg-subtle"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-lg bg-[#F8FAFC] border border-[#EEF1F5] p-3.5 text-xs space-y-1.5 text-[#334155]">
-              <p><span className="font-semibold text-[#0F172A]">Workspace:</span> {getWorkspaceLabel(selectedUser)}</p>
-              <p><span className="font-semibold text-[#0F172A]">Roles:</span> {(selectedUser.roles || ['player']).join(', ')}</p>
-              <p><span className="font-semibold text-[#0F172A]">City:</span> {selectedUser.city || 'Not specified'}</p>
-              <p><span className="font-semibold text-[#0F172A]">Joined:</span> {formatDate(selectedUser.createdAt)}</p>
+            <div className="rounded-lg bg-subtle border border-line p-3.5 text-xs space-y-1.5 text-ink-soft">
+              <p><span className="font-semibold text-ink">Workspace:</span> {getWorkspaceLabel(selectedUser)}</p>
+              <p><span className="font-semibold text-ink">Roles:</span> {(selectedUser.roles || ['player']).join(', ')}</p>
+              <p><span className="font-semibold text-ink">City:</span> {selectedUser.city || 'Not specified'}</p>
+              <p><span className="font-semibold text-ink">Joined:</span> {formatDate(selectedUser.createdAt)}</p>
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-2">
                 Account status
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -240,8 +240,8 @@ export default function UsersPage() {
                       onClick={() => handleStatusChange(selectedUser.id, st)}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold capitalize border transition-colors ${
                         active
-                          ? 'bg-[#111A2B] text-white border-[#111A2B]'
-                          : 'bg-white text-[#334155] border-[#E2E6EC] hover:bg-[#F8FAFC]'
+                          ? 'bg-strong text-white border-ink'
+                          : 'bg-surface text-ink-soft border-line hover:bg-subtle'
                       }`}
                     >
                       {st}
@@ -250,7 +250,7 @@ export default function UsersPage() {
                 })}
               </div>
               {selectedUser.baseRole === 'ADMIN' && (
-                <p className="text-[11px] text-[#64748B] mt-2">
+                <p className="text-[11px] text-muted mt-2">
                   Administrator accounts cannot be suspended from the directory.
                 </p>
               )}

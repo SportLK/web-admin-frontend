@@ -205,27 +205,27 @@ export default function ReportsPage() {
   return (
     <AdminShell breadcrumbs={[{ label: 'Reports' }]}>
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#111A2B] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-strong px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           Reports &amp; moderation
         </h1>
-        <p className="text-sm text-[#64748B] mt-1">
+        <p className="text-sm text-muted mt-1">
           Review concerns across posts, teams and tournaments.
         </p>
       </div>
 
       <LoadError message={loadProblem} onRetry={fetchAllReports} />
 
-      <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
+      <div className="rounded-xl border border-line bg-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#EAEDF1] text-[10.5px] font-semibold uppercase tracking-wider text-[#8A94A6]">
+              <tr className="bg-subtle border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-muted">
                 <th className="px-6 py-3.5">REPORTED ITEM</th>
                 <th className="px-6 py-3.5">REASON</th>
                 <th className="px-6 py-3.5">RECEIVED</th>
@@ -233,16 +233,16 @@ export default function ReportsPage() {
                 <th className="px-6 py-3.5 text-right">ACTION</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF1F5] text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted">
                     Loading reports…
                   </td>
                 </tr>
               ) : reports.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-[#64748B]">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted">
                     {loadProblem ? 'Reports could not be loaded.' : 'No moderation reports filed.'}
                   </td>
                 </tr>
@@ -250,20 +250,20 @@ export default function ReportsPage() {
                 reports.map((r) => {
                   const statusColor =
                     r.statusLabel === 'Resolved'
-                      ? 'text-[#4D7C0F]'
+                      ? 'text-accent'
                       : r.statusLabel === 'Dismissed'
-                      ? 'text-[#64748B]'
-                      : 'text-[#B45309]';
+                      ? 'text-muted'
+                      : 'text-warning';
                   return (
-                    <tr key={r.uid} className="hover:bg-[#FAFBFD] transition-colors">
+                    <tr key={r.uid} className="hover:bg-subtle transition-colors">
                       <td className="px-6 py-4">
-                        <p className="font-semibold text-[#0F172A]">{r.title}</p>
-                        <p className="text-[11px] text-[#64748B] mt-0.5">{r.subtitle}</p>
+                        <p className="font-semibold text-ink">{r.title}</p>
+                        <p className="text-[11px] text-muted mt-0.5">{r.subtitle}</p>
                       </td>
-                      <td className="px-6 py-4 text-[#334155] capitalize">
+                      <td className="px-6 py-4 text-ink-soft capitalize">
                         {r.reason.toLowerCase()}
                       </td>
-                      <td className="px-6 py-4 text-[#334155]">{formatDate(r.receivedAt)}</td>
+                      <td className="px-6 py-4 text-ink-soft">{formatDate(r.receivedAt)}</td>
                       <td className={`px-6 py-4 font-semibold ${statusColor}`}>
                         {r.statusLabel}
                       </td>
@@ -271,7 +271,7 @@ export default function ReportsPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenReview(r)}
-                          className="rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                          className="rounded-lg border border-line bg-surface hover:bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors"
                         >
                           Review
                         </button>
@@ -287,28 +287,28 @@ export default function ReportsPage() {
 
       {/* Review Report Modal */}
       {selectedReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[#EAEDF1] bg-white p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div className="w-full max-w-lg rounded-xl border border-line bg-surface p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#B45309]">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-warning">
                   {selectedReport.subtitle}
                 </p>
-                <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+                <h2 className="text-base font-bold text-ink mt-0.5">
                   {selectedReport.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="p-1 rounded-md text-[#64748B] hover:bg-[#F3F5F8]"
+                className="p-1 rounded-md text-muted hover:bg-subtle"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-lg bg-[#F8FAFC] border border-[#EEF1F5] p-3.5 text-xs space-y-1 text-[#334155]">
-              <p className="font-semibold text-[#0F172A] capitalize">
+            <div className="rounded-lg bg-subtle border border-line p-3.5 text-xs space-y-1 text-ink-soft">
+              <p className="font-semibold text-ink capitalize">
                 Reason: {selectedReport.reason.toLowerCase()}
               </p>
               {selectedReport.details && selectedReport.details !== selectedReport.reason && (
@@ -317,13 +317,13 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-soft mb-1.5">
                 Decision
               </label>
               <select
                 value={nextDecision}
                 onChange={(e) => setNextDecision(e.target.value as typeof nextDecision)}
-                className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink"
               >
                 <option value="IN_REVIEW">Keep under review</option>
                 <option value="RESOLVED">Resolve report</option>
@@ -332,7 +332,7 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-soft mb-1.5">
                 Moderator notes
               </label>
               <textarea
@@ -340,15 +340,15 @@ export default function ReportsPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Include context and reason for this moderation action..."
-                className="w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-line px-3 py-2 text-xs text-ink"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#EEF1F5]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-line">
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="rounded-lg border border-[#E2E6EC] px-4 py-2 text-xs font-semibold text-[#334155]"
+                className="rounded-lg border border-line px-4 py-2 text-xs font-semibold text-ink-soft"
               >
                 Cancel
               </button>
@@ -356,7 +356,7 @@ export default function ReportsPage() {
                 type="button"
                 disabled={submitting}
                 onClick={handleSaveDecision}
-                className="rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+                className="rounded-lg bg-strong hover:bg-strong-hover disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
               >
                 {submitting ? 'Saving…' : 'Save decision'}
               </button>

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Menu } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 interface HeaderProps {
   breadcrumbs: { label: string; href?: string }[];
@@ -46,13 +47,13 @@ export const Header: React.FC<HeaderProps> = ({
       .join('') || 'SA';
 
   return (
-    <header className="h-16 border-b border-[#EAEDF1] bg-white px-5 sm:px-9 flex items-center justify-between sticky top-0 z-30 select-none">
+    <header className="h-16 border-b border-line bg-surface px-5 sm:px-9 flex items-center justify-between sticky top-0 z-30 select-none">
       <div className="flex items-center gap-3 min-w-0">
         {onToggleSidebar && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="lg:hidden p-2 -ml-1 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F3F5F8] transition-colors"
+            className="lg:hidden p-2 -ml-1 rounded-lg text-ink-soft hover:text-ink hover:bg-subtle transition-colors"
             title="Open navigation menu"
             aria-label="Open navigation menu"
           >
@@ -61,21 +62,21 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <nav className="flex items-center gap-2 text-xs truncate">
-          <Link href="/" className="text-[#94A3B8] hover:text-[#475569] transition-colors">
+          <Link href="/" className="text-faint hover:text-ink-soft transition-colors">
             Workspace
           </Link>
           {breadcrumbs.map((crumb) => (
             <React.Fragment key={crumb.label}>
-              <span className="text-[#CBD5E1]">/</span>
+              <span className="text-faint">/</span>
               {crumb.href ? (
                 <Link
                   href={crumb.href}
-                  className="text-[#64748B] hover:text-[#0F172A] transition-colors truncate"
+                  className="text-muted hover:text-ink transition-colors truncate"
                 >
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-[#0F172A] font-semibold truncate">{crumb.label}</span>
+                <span className="text-ink font-semibold truncate">{crumb.label}</span>
               )}
             </React.Fragment>
           ))}
@@ -87,26 +88,28 @@ export const Header: React.FC<HeaderProps> = ({
 
         {dateParts && (
           <div className="hidden md:block text-right leading-tight">
-            <p className="text-[11px] font-medium text-[#64748B]">{dateParts.top}</p>
-            <p className="text-[11px] text-[#94A3B8]">{dateParts.year}</p>
+            <p className="text-[11px] font-medium text-muted">{dateParts.top}</p>
+            <p className="text-[11px] text-faint">{dateParts.year}</p>
           </div>
         )}
 
+        <ThemeToggle />
+
         <Link
           href="/notifications"
-          className="w-9 h-9 rounded-full border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] flex items-center justify-center relative text-[#334155] transition-colors"
+          className="w-9 h-9 rounded-full border border-line bg-surface hover:bg-subtle flex items-center justify-center relative text-ink-soft transition-colors"
           title="Notifications"
           aria-label="Notifications"
         >
           <Bell className="w-4 h-4" strokeWidth={1.8} />
           {hasUnreadAlerts && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] absolute top-2 right-2" />
+            <span className="w-1.5 h-1.5 rounded-full bg-danger-solid absolute top-2 right-2" />
           )}
         </Link>
 
         <Link
           href="/settings"
-          className="w-9 h-9 rounded-full bg-[#E7F3CA] text-[#365314] font-semibold text-xs flex items-center justify-center hover:brightness-95 transition-all"
+          className="w-9 h-9 rounded-full bg-accent-soft text-accent font-semibold text-xs flex items-center justify-center hover:brightness-95 transition-all"
           title="Administration settings"
         >
           {initials}

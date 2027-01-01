@@ -71,27 +71,27 @@ export default function MatchesPage() {
     if (status === 'LIVE') {
       return {
         pillLabel: 'Live',
-        pillClass: 'bg-[#EAF5D4] text-[#4D7C0F]',
+        pillClass: 'bg-accent-soft text-accent',
         ctaLabel: 'Inspect match',
       };
     }
     if (status === 'COMPLETED') {
       return {
         pillLabel: 'Completed',
-        pillClass: 'bg-[#FEF3C7] text-[#B45309]',
+        pillClass: 'bg-warning-soft text-warning',
         ctaLabel: 'Review result',
       };
     }
     if (status === 'ABANDONED' || status === 'POSTPONED') {
       return {
         pillLabel: status === 'ABANDONED' ? 'Abandoned' : 'Postponed',
-        pillClass: 'bg-[#F1F5F9] text-[#475569]',
+        pillClass: 'bg-subtle text-ink-soft',
         ctaLabel: 'View match',
       };
     }
     return {
       pillLabel: 'Scheduled',
-      pillClass: 'bg-[#EAF5D4] text-[#4D7C0F]',
+      pillClass: 'bg-accent-soft text-accent',
       ctaLabel: 'View schedule',
     };
   };
@@ -111,10 +111,10 @@ export default function MatchesPage() {
       <AdminShell breadcrumbs={[{ label: 'Matches' }]}>
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Matches &amp; results
             </h1>
-            <p className="text-sm text-[#64748B] mt-1">
+            <p className="text-sm text-muted mt-1">
               Monitor live activity and result verification.
             </p>
           </div>
@@ -125,12 +125,12 @@ export default function MatchesPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search matches..."
-              className="w-52 rounded-lg border border-[#E2E6EC] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#111A2B]"
+              className="w-52 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-faint focus:outline-none focus:border-ink"
             />
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as MatchStatus | 'ALL')}
-              className="rounded-lg border border-[#E2E6EC] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A]"
+              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink"
             >
               <option value="ALL">All statuses</option>
               <option value="LIVE">Live</option>
@@ -145,15 +145,15 @@ export default function MatchesPage() {
         <LoadError message={error} onRetry={fetchMatches} />
 
         {loading ? (
-          <div className="rounded-xl border border-[#EAEDF1] bg-white p-12 text-center text-xs text-[#64748B]">
+          <div className="rounded-xl border border-line bg-surface p-12 text-center text-xs text-muted">
             Loading matches…
           </div>
         ) : filteredMatches.length === 0 ? (
-          <div className="rounded-xl border border-[#EAEDF1] bg-white p-12 text-center">
-            <p className="text-sm font-semibold text-[#0F172A]">
+          <div className="rounded-xl border border-line bg-surface p-12 text-center">
+            <p className="text-sm font-semibold text-ink">
               {error && matches.length === 0 ? 'Matches could not be loaded' : 'No matches found'}
             </p>
-            <p className="text-xs text-[#64748B] mt-1">
+            <p className="text-xs text-muted mt-1">
               Scheduled and live tournament fixtures will appear here automatically.
             </p>
           </div>
@@ -189,7 +189,7 @@ export default function MatchesPage() {
               return (
                 <div
                   key={m.id}
-                  className="rounded-xl border border-[#EAEDF1] bg-white p-6 flex flex-col justify-between"
+                  className="rounded-xl border border-line bg-surface p-6 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-4">
@@ -198,24 +198,24 @@ export default function MatchesPage() {
                       >
                         {meta.pillLabel}
                       </span>
-                      <span className="text-xs font-medium text-[#64748B]">
+                      <span className="text-xs font-medium text-muted">
                         {formatSport(m.sportType)}
                       </span>
                     </div>
 
-                    <h3 className="text-sm font-bold text-[#0F172A] leading-snug">{title}</h3>
+                    <h3 className="text-sm font-bold text-ink leading-snug">{title}</h3>
 
-                    <div className="text-3xl font-bold tracking-tight text-[#0F172A] my-5">
+                    <div className="text-3xl font-bold tracking-tight text-ink my-5">
                       {displayBig}
                     </div>
 
-                    <p className="text-xs text-[#64748B] mb-5 truncate">{subInfo}</p>
+                    <p className="text-xs text-muted mb-5 truncate">{subInfo}</p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setDetailsMatchId(m.id)}
-                    className="w-full rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] py-2.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                    className="w-full rounded-lg border border-line bg-surface hover:bg-subtle py-2.5 text-xs font-semibold text-ink transition-colors"
                   >
                     {meta.ctaLabel}
                   </button>

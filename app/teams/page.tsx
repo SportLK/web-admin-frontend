@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AdminShell } from '@/components/AdminShell';
 import { LoadError } from '@/components/LoadError';
 import { TeamDetailModal } from '@/components/TeamDetailModal';
 import { SuspendTeamModal } from '@/components/SuspendTeamModal';
 import { Team } from '@/types/team';
-import { adminApi, RegisteredPlayer } from '@/services/adminApi';
-import { errorMessage } from '@/lib/api';
+import { adminApi } from '@/services/adminApi';
 import { useResource } from '@/lib/use-resource';
-import { Plus } from 'lucide-react';
 
 const loadTeams = () => adminApi.getTeams();
+const SPORTS: Team['sport'][] = ['Badminton', 'Basketball', 'Cricket', 'Football', 'Futsal', 'Volleyball'];
+const STATUSES: Team['status'][] = ['Active', 'Inactive', 'Suspended'];
 
 export default function TeamsPage() {
   const {
@@ -21,57 +21,16 @@ export default function TeamsPage() {
     reload: fetchLiveTeams,
   } = useResource<Team[]>(loadTeams, [], { refreshMs: 10000 });
   const [searchQuery, setSearchQuery] = useState('');
+  const [sportFilter, setSportFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
 
   const [selectedTeamForView, setSelectedTeamForView] = useState<Team | null>(null);
   const [selectedTeamForSuspension, setSelectedTeamForSuspension] = useState<Team | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [managerSearch, setManagerSearch] = useState('');
-  const [managerResults, setManagerResults] = useState<RegisteredPlayer[]>([]);
-  const [selectedManager, setSelectedManager] = useState<RegisteredPlayer | null>(null);
-  const [newTeam, setNewTeam] = useState({
-    teamName: '',
-    sportType: 'FUTSAL',
-    primaryLocationCity: '',
-    teamBio: '',
-  });
-  const [createError, setCreateError] = useState('');
-  const [creatingTeam, setCreatingTeam] = useState(false);
-
-  useEffect(() => {
-    if (managerSearch.trim().length < 2) return;
-    const timer = setTimeout(
-      () =>
-        adminApi
-          .searchRegisteredPlayers(managerSearch)
-          .then(setManagerResults)
-          .catch(() => setManagerResults([])),
-      250,
-    );
-    return () => clearTimeout(timer);
-  }, [managerSearch]);
-
-  const handleCreateTeam = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!selectedManager) return;
-    setCreatingTeam(true);
-    setCreateError('');
-    try {
-      await adminApi.createTeam({ ...newTeam, managerId: selectedManager.id });
-      setCreateOpen(false);
-      setSelectedManager(null);
-      setManagerSearch('');
-      setNewTeam({ teamName: '', sportType: 'FUTSAL', primaryLocationCity: '', teamBio: '' });
-      await fetchLiveTeams();
-    } catch (error) {
-      setCreateError(errorMessage(error, 'Could not create the team.'));
-    } finally {
-      setCreatingTeam(false);
-    }
-  };
-
   const filteredTeams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return teams.filter((team) => {
+      if (sportFilter !== 'ALL' && team.sport !== sportFilter) return false;
+      if (statusFilter !== 'ALL' && team.status !== statusFilter) return false;
       if (!q) return true;
       return (
         team.name.toLowerCase().includes(q) ||
@@ -80,7 +39,7 @@ export default function TeamsPage() {
         team.sport.toLowerCase().includes(q)
       );
     });
-  }, [teams, searchQuery]);
+  }, [teams, searchQuery, sportFilter, statusFilter]);
 
   const refreshTeam = async (teamId: string) => {
     const [detail] = await Promise.all([adminApi.getTeamDetail(teamId), fetchLiveTeams()]);
@@ -96,42 +55,50 @@ export default function TeamsPage() {
   return (
     <>
       <AdminShell breadcrumbs={[{ label: 'Teams' }]}>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Team management</h1>
-            <p className="text-sm text-[#64748B] mt-1">
-              Monitor squads, managers and team activity.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#111A2B] hover:bg-[#1E293B] px-4 py-2.5 text-xs font-semibold text-white transition-colors self-start sm:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add team
-          </button>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Team management</h1>
+          <p className="text-sm text-muted mt-1">
+            Teams are created by their managers in the SportLK app and listed at once.
+          </p>
         </div>
 
         <LoadError message={loadError} onRetry={fetchLiveTeams} />
 
-        {/* Search Input */}
-        <div>
+        {/* Search & Filters */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search teams or managers.."
-            className="w-full sm:w-72 rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#111A2B]"
+            className="w-full sm:w-72 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs text-ink placeholder:text-faint focus:outline-none focus:border-ink"
           />
+          <select
+            aria-label="Filter by sport"
+            value={sportFilter}
+            onChange={(e) => setSportFilter(e.target.value)}
+            className="w-full sm:w-44 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink"
+          >
+            <option value="ALL">All sports</option>
+            {SPORTS.map((sport) => <option key={sport}>{sport}</option>)}
+          </select>
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full sm:w-44 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink"
+          >
+            <option value="ALL">All statuses</option>
+            {STATUSES.map((status) => <option key={status}>{status}</option>)}
+          </select>
         </div>
 
         {/* Table Card */}
-        <div className="rounded-xl border border-[#EAEDF1] bg-white overflow-hidden">
+        <div className="rounded-xl border border-line bg-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#EAEDF1] text-[10.5px] font-semibold uppercase tracking-wider text-[#8A94A6]">
+                <tr className="bg-subtle border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-muted">
                   <th className="px-6 py-3.5">TEAM</th>
                   <th className="px-6 py-3.5">SPORT</th>
                   <th className="px-6 py-3.5">MANAGER</th>
@@ -140,16 +107,16 @@ export default function TeamsPage() {
                   <th className="px-6 py-3.5 text-right">ACTION</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF1F5] text-xs">
+              <tbody className="divide-y divide-line text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-[#64748B]">
+                    <td colSpan={6} className="px-6 py-12 text-center text-muted">
                       Loading teams…
                     </td>
                   </tr>
                 ) : filteredTeams.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-[#64748B]">
+                    <td colSpan={6} className="px-6 py-12 text-center text-muted">
                       {teams.length > 0
                         ? 'No teams match your search criteria.'
                         : loadError
@@ -159,19 +126,19 @@ export default function TeamsPage() {
                   </tr>
                 ) : (
                   filteredTeams.map((team) => (
-                    <tr key={team.id} className="hover:bg-[#FAFBFD] transition-colors">
+                    <tr key={team.id} className="hover:bg-subtle transition-colors">
                       <td className="px-6 py-4">
-                        <p className="font-semibold text-[#0F172A]">{team.name}</p>
-                        <p className="text-[11px] text-[#64748B] mt-0.5">{team.location}</p>
+                        <p className="font-semibold text-ink">{team.name}</p>
+                        <p className="text-[11px] text-muted mt-0.5">{team.location}</p>
                       </td>
-                      <td className="px-6 py-4 text-[#334155]">{team.sport}</td>
-                      <td className="px-6 py-4 text-[#334155]">{team.manager.name}</td>
-                      <td className="px-6 py-4 text-[#334155]">
+                      <td className="px-6 py-4 text-ink-soft">{team.sport}</td>
+                      <td className="px-6 py-4 text-ink-soft">{team.manager.name}</td>
+                      <td className="px-6 py-4 text-ink-soft">
                         {team.squad ? team.squad.length : team.membersCount}
                       </td>
                       <td
                         className={`px-6 py-4 font-semibold ${
-                          team.status === 'Active' ? 'text-[#4D7C0F]' : 'text-rose-600'
+                          team.status === 'Active' ? 'text-accent' : 'text-danger'
                         }`}
                       >
                         {team.status}
@@ -180,7 +147,7 @@ export default function TeamsPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedTeamForView(team)}
-                          className="rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] px-4 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors"
+                          className="rounded-lg border border-line bg-surface hover:bg-subtle px-4 py-1.5 text-xs font-semibold text-ink transition-colors"
                         >
                           View
                         </button>
@@ -210,6 +177,11 @@ export default function TeamsPage() {
           runTeamAction(teamId, () => adminApi.requestPlayerToJoin(teamId, userId))
         }
         onSquadChanged={refreshTeam}
+        onDeleteTeam={async (teamId) => {
+          await adminApi.deleteTeam(teamId);
+          setSelectedTeamForView(null);
+          await fetchLiveTeams();
+        }}
       />
 
       {selectedTeamForSuspension && (
@@ -220,121 +192,6 @@ export default function TeamsPage() {
             runTeamAction(teamId, () => adminApi.suspendTeam(teamId, { reason, duration, notes }))
           }
         />
-      )}
-
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form
-            onSubmit={handleCreateTeam}
-            className="w-full max-w-lg space-y-4 rounded-xl border border-[#EAEDF1] bg-white p-6 shadow-xl"
-          >
-            <div>
-              <h2 className="text-base font-bold text-[#0F172A]">Add a team</h2>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Choose an existing SportLK account as team manager.
-              </p>
-            </div>
-            <label className="block text-xs font-semibold text-[#334155]">
-              Team name
-              <input
-                required
-                maxLength={100}
-                value={newTeam.teamName}
-                onChange={(e) => setNewTeam({ ...newTeam, teamName: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-[#334155]">
-              Sport
-              <select
-                value={newTeam.sportType}
-                onChange={(e) => setNewTeam({ ...newTeam, sportType: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-[#E2E6EC] bg-white px-3 py-2 text-xs text-[#0F172A]"
-              >
-                <option value="FUTSAL">Futsal</option>
-                <option value="FOOTBALL">Football</option>
-                <option value="CRICKET">Cricket</option>
-                <option value="BADMINTON">Badminton</option>
-                <option value="BASKETBALL">Basketball</option>
-                <option value="VOLLEYBALL">Volleyball</option>
-              </select>
-            </label>
-            <label className="block text-xs font-semibold text-[#334155]">
-              City
-              <input
-                value={newTeam.primaryLocationCity}
-                onChange={(e) =>
-                  setNewTeam({ ...newTeam, primaryLocationCity: e.target.value })
-                }
-                className="mt-1 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-[#334155]">
-              Manager search (registered players)
-              <input
-                value={
-                  selectedManager
-                    ? `${selectedManager.fullName} · ${selectedManager.email}`
-                    : managerSearch
-                }
-                onChange={(e) => {
-                  setSelectedManager(null);
-                  setManagerSearch(e.target.value);
-                }}
-                placeholder="Search by name or email"
-                className="mt-1 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
-              />
-            </label>
-            {!selectedManager && managerSearch.trim().length >= 2 && managerResults.length > 0 && (
-              <div className="max-h-36 overflow-auto rounded-lg border border-[#EAEDF1]">
-                {managerResults.map((player) => (
-                  <button
-                    key={player.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedManager(player);
-                      setManagerSearch('');
-                      setManagerResults([]);
-                    }}
-                    className="block w-full border-b border-[#EEF1F5] px-3 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F8FAFC]"
-                  >
-                    {player.fullName}{' '}
-                    <span className="text-[#64748B]">{player.email}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <label className="block text-xs font-semibold text-[#334155]">
-              Team description
-              <textarea
-                value={newTeam.teamBio}
-                onChange={(e) => setNewTeam({ ...newTeam, teamBio: e.target.value })}
-                rows={3}
-                className="mt-1 w-full rounded-lg border border-[#E2E6EC] px-3 py-2 text-xs text-[#0F172A]"
-              />
-            </label>
-            {createError && (
-              <p role="alert" className="text-xs text-rose-600">
-                {createError}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg border border-[#E2E6EC] px-4 py-2 text-xs font-semibold text-[#334155]"
-              >
-                Cancel
-              </button>
-              <button
-                disabled={!selectedManager || creatingTeam}
-                className="rounded-lg bg-[#111A2B] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-              >
-                {creatingTeam ? 'Creating…' : 'Create team'}
-              </button>
-            </div>
-          </form>
-        </div>
       )}
     </>
   );
