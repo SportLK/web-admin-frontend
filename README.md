@@ -26,6 +26,10 @@ The website communicates with the backend API. Database credentials and queries 
 - Review team and organizer workflows
 - View platform activity and statistics
 
+## 🎨 Themes
+
+The button beside the profile switches between light and dark, and the choice is kept in the browser. Colours are tokens in `app/globals.css`, used as Tailwind classes such as `bg-surface` and `text-ink`; `lib/theme-script.ts` applies the saved theme before the first paint.
+
 ## 🚀 Run locally
 
 ### Requirements

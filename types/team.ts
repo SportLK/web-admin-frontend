@@ -27,6 +27,7 @@ export interface Team {
   status: 'Active' | 'Suspended' | 'Inactive';
   bio: string;
   initials: string;
+  logoUrl?: string | null;
   createdAt: string;
   suspensionDetails?: {
     suspendedAt: string;

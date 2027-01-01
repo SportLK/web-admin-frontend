@@ -69,16 +69,15 @@ test('venues can be added, edited, deactivated and reactivated', async ({ page }
   expect(await listed()).toBe(true);
 });
 
-test('a team is created for a player, suspended and reactivated', async ({ page }) => {
-  const manager = await player(unique('Captain'));
+test('a manager\'s team is listed at once, and the admin can suspend, reactivate and delete it', async ({ page }) => {
+  const organizer = await approvedOrganizer(admin);
+  const manager = await approvedManager(organizer);
   const team = unique('Lions');
-  await openAs(page, admin, '/teams');
-  await page.getByRole('button', { name: 'Add team' }).click();
-  await page.getByLabel('Team name').fill(team);
-  await page.getByPlaceholder('Search by name or email').fill(manager.displayName);
-  await page.getByRole('button', { name: new RegExp(manager.email) }).click();
-  await page.getByRole('button', { name: 'Create team' }).click();
+  const { id } = await must('POST', '/teams', manager.accessToken, { managerId: manager.user.id, teamName: team, sportType: 'FUTSAL' });
+  expect((await call('POST', '/admin/teams', admin.accessToken, { managerId: manager.user.id, teamName: unique('Mine'), sportType: 'FUTSAL' })).status).toBe(404);
 
+  await openAs(page, admin, '/teams');
+  await expect(page.getByRole('button', { name: /add team|create team/i })).toHaveCount(0);
   await page.getByPlaceholder('Search teams or managers..').fill(team);
   const row = page.getByRole('row', { name: new RegExp(team) });
   await expect(row).toContainText(manager.displayName);
@@ -92,6 +91,12 @@ test('a team is created for a player, suspended and reactivated', async ({ page 
   await expect(page.getByRole('button', { name: 'Suspend Team' })).toBeVisible();
   await page.getByRole('button', { name: 'Close Details' }).click();
   await expect(row).toContainText('Active');
+
+  await row.getByRole('button', { name: 'View' }).click();
+  await page.getByRole('button', { name: 'Delete Team' }).click();
+  await page.getByRole('button', { name: 'Confirm Delete' }).click();
+  await expect(row).toHaveCount(0);
+  expect((await call('GET', `/teams/${id}`)).status).toBe(404);
 });
 
 test('scores entered by the organizer appear live, and suspension stops the event', async ({ page }) => {
@@ -196,4 +201,41 @@ test('every page works on a phone and a desktop without errors', async ({ page }
     }
   }
   expect(problems).toEqual([]);
+});
+
+test('an organizer\'s event is listed at once; the admin sees all of it and can delete it', async ({ page }) => {
+  const organizer = await approvedOrganizer(admin);
+  const cup = unique('Night Cup');
+  const { id } = await must('POST', '/tournaments', organizer.accessToken, {
+    tournamentName: cup, sportType: 'FUTSAL', startDate: '2030-01-10', endDate: '2030-01-20', startTime: '18:30', city: 'Galle', description: 'Under the lights',
+  });
+  await openAs(page, admin, '/tournaments');
+  await page.getByPlaceholder('Search tournaments...').fill(cup);
+  const row = page.getByRole('row', { name: new RegExp(cup) });
+  await expect(row).toContainText('Open');
+  await row.getByRole('button', { name: 'Manage' }).click();
+  const dialog = page.getByRole('dialog');
+  for (const text of ['18:30', 'Under the lights', organizer.email]) await expect(dialog).toContainText(text);
+  await dialog.getByRole('button', { name: 'Delete tournament' }).click();
+  await dialog.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(row).toHaveCount(0);
+  expect((await call('GET', `/tournaments/${id}`)).status).toBe(404);
+});
+
+test('the theme is kept and is right from the first paint', async ({ page }) => {
+  await openAs(page, admin, '/');
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  expect(await theme()).toBe('dark');
+
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      (window as unknown as { firstTheme?: string }).firstTheme = document.documentElement.dataset.theme;
+    });
+  });
+  for (const path of ['/teams', '/tournaments', '/login']) {
+    await page.goto(path);
+    expect(await page.evaluate(() => (window as unknown as { firstTheme?: string }).firstTheme), path).toBe('dark');
+    expect(await theme(), path).toBe('dark');
+  }
 });

@@ -8,8 +8,7 @@ export const adminApi = {
     return apiRequest(`/admin/teams${query.size ? `?${query}` : ''}`, { cache: 'no-store' });
   },
   getTeamDetail: (id: string): Promise<Team> => apiRequest(`/admin/teams/${id}`, { cache: 'no-store' }),
-  createTeam: (data: { managerId: string; teamName: string; sportType: string; primaryLocationCity?: string; teamBio?: string }): Promise<Team> =>
-    apiRequest('/admin/teams', { method: 'POST', body: JSON.stringify(data) }),
+  deleteTeam: (id: string): Promise<{ success: boolean; message: string }> => apiRequest(`/admin/teams/${id}`, { method: 'DELETE' }),
   searchRegisteredPlayers: (search: string): Promise<RegisteredPlayer[]> =>
     apiRequest(`/admin/teams/players?search=${encodeURIComponent(search)}`, { cache: 'no-store' }),
   requestPlayerToJoin: (teamId: string, userId: string): Promise<unknown> =>

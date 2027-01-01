@@ -73,16 +73,16 @@ export default function SettingsPage() {
   return (
     <AdminShell breadcrumbs={[{ label: 'Settings' }]}>
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#111A2B] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-strong px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           Administration settings
         </h1>
-        <p className="text-sm text-[#64748B] mt-1">Your profile and system preferences.</p>
+        <p className="text-sm text-muted mt-1">Your profile and system preferences.</p>
       </div>
 
       <LoadError message={loadError} onRetry={loadProfile} />
@@ -91,12 +91,12 @@ export default function SettingsPage() {
         {/* Left: Admin Profile */}
         <form
           onSubmit={handleSaveProfile}
-          className="lg:col-span-2 rounded-xl border border-[#EAEDF1] bg-white p-6 space-y-4"
+          className="lg:col-span-2 rounded-xl border border-line bg-surface p-6 space-y-4"
         >
-          <h2 className="text-sm font-bold text-[#0F172A]">Admin profile</h2>
+          <h2 className="text-sm font-bold text-ink">Admin profile</h2>
 
           <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+            <label className="block text-xs font-semibold text-ink-soft mb-1.5">
               Display name
             </label>
             <input
@@ -104,64 +104,64 @@ export default function SettingsPage() {
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E6EC] bg-white px-3.5 py-2.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#111A2B]/10"
+              className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+            <label className="block text-xs font-semibold text-ink-soft mb-1.5">
               Email
             </label>
             <input
               type="email"
               disabled
               value={email}
-              className="w-full rounded-lg border border-[#EAEDF1] bg-[#FAFBFD] px-3.5 py-2.5 text-xs text-[#475569]"
+              className="w-full rounded-lg border border-line bg-subtle px-3.5 py-2.5 text-xs text-ink-soft"
             />
           </div>
 
           <button
             type="submit"
             disabled={savingProfile}
-            className="rounded-lg bg-[#111A2B] hover:bg-[#1E293B] disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-white transition-colors"
+            className="rounded-lg bg-strong hover:bg-strong-hover disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-white transition-colors"
           >
             {savingProfile ? 'Saving…' : 'Save changes'}
           </button>
         </form>
 
         {/* Right: Notification Preferences */}
-        <div className="rounded-xl border border-[#EAEDF1] bg-white p-6 space-y-4">
-          <h2 className="text-sm font-bold text-[#0F172A]">Notification preferences</h2>
-          <p className="text-xs text-[#64748B]">
+        <div className="rounded-xl border border-line bg-surface p-6 space-y-4">
+          <h2 className="text-sm font-bold text-ink">Notification preferences</h2>
+          <p className="text-xs text-muted">
             Choose what lights up the alert dot on the bell. Saved in this browser.
           </p>
 
-          <div className="divide-y divide-[#EEF1F5] border-y border-[#EEF1F5] text-xs">
+          <div className="divide-y divide-line border-y border-line text-xs">
             <label className="flex items-center justify-between py-3 cursor-pointer">
-              <span className="text-[#334155]">New role applications</span>
+              <span className="text-ink-soft">New role applications</span>
               <input
                 type="checkbox"
                 checked={prefs.roleApplications}
                 onChange={(e) => setPrefs((p) => ({ ...p, roleApplications: e.target.checked }))}
-                className="w-4 h-4 accent-[#111A2B] rounded"
+                className="w-4 h-4 accent-ink rounded"
               />
             </label>
             <label className="flex items-center justify-between py-3 cursor-pointer">
-              <span className="text-[#334155]">New content reports</span>
+              <span className="text-ink-soft">New content reports</span>
               <input
                 type="checkbox"
                 checked={prefs.contentReports}
                 onChange={(e) => setPrefs((p) => ({ ...p, contentReports: e.target.checked }))}
-                className="w-4 h-4 accent-[#111A2B] rounded"
+                className="w-4 h-4 accent-ink rounded"
               />
             </label>
             <label className="flex items-center justify-between py-3 cursor-pointer">
-              <span className="text-[#334155]">Tournament alerts</span>
+              <span className="text-ink-soft">Tournament alerts</span>
               <input
                 type="checkbox"
                 checked={prefs.tournamentAlerts}
                 onChange={(e) => setPrefs((p) => ({ ...p, tournamentAlerts: e.target.checked }))}
-                className="w-4 h-4 accent-[#111A2B] rounded"
+                className="w-4 h-4 accent-ink rounded"
               />
             </label>
           </div>
@@ -170,14 +170,14 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={handleSavePrefs}
-              className="w-full rounded-lg border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] py-2.5 text-xs font-semibold text-[#0F172A] transition-colors"
+              className="w-full rounded-lg border border-line bg-surface hover:bg-subtle py-2.5 text-xs font-semibold text-ink transition-colors"
             >
               Save preferences
             </button>
             <button
               type="button"
               onClick={signOut}
-              className="w-full rounded-lg border border-[#E2E6EC] bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 py-2.5 text-xs font-semibold text-[#0F172A] transition-colors"
+              className="w-full rounded-lg border border-line bg-surface hover:bg-danger-soft hover:text-danger hover:border-danger-line py-2.5 text-xs font-semibold text-ink transition-colors"
             >
               Sign out
             </button>

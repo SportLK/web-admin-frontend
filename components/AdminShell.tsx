@@ -60,10 +60,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({
     };
   }, [router, loadShellContext, signedIn]);
 
-  if (!signedIn) return <div className="min-h-screen bg-[#F7F8FA]" />;
+  if (!signedIn) return <div className="min-h-screen bg-canvas" />;
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8FA] text-[#0F172A] font-sans">
+    <div className="flex min-h-screen bg-canvas text-ink font-sans">
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

@@ -13,6 +13,9 @@ export const tournamentAdminApi = {
     for (const [key, value] of Object.entries(params ?? {})) if (value) query.set(key, value);
     return apiRequest<AdminTournament[]>(`/admin/tournaments${query.size ? `?${query}` : ''}`, { cache: 'no-store' });
   },
+  getTournament(id: string): Promise<AdminTournament> {
+    return apiRequest(`/tournaments/${id}`, { cache: 'no-store' });
+  },
   suspendTournament(id: string): Promise<AdminTournament> {
     return apiRequest(`/admin/tournaments/${id}/suspend`, { method: 'PATCH' });
   },

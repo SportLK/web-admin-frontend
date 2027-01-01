@@ -263,7 +263,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1 flex gap-1.5">
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-faint absolute left-3 top-2.5" />
             <input
               type="text"
               placeholder="Search venue or area on map (e.g. Sugathadasa Stadium)"
@@ -275,14 +275,14 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
                   void handleSearchPlace();
                 }
               }}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium focus:outline-none focus:ring-2 focus:ring-success-solid/20"
             />
           </div>
           <button
             type="button"
             onClick={handleSearchPlace}
             disabled={searching}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-strong-hover hover:bg-strong text-white text-xs font-bold inline-flex items-center gap-1 shrink-0"
           >
             {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Search Map'}
           </button>
@@ -291,25 +291,25 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
         <button
           type="button"
           onClick={handleUseCurrentLocation}
-          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+          className="px-3 py-1.5 rounded-lg bg-surface border border-line hover:bg-tint text-ink-soft text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
           title="Pin your current GPS location"
         >
-          <Crosshair className="w-3.5 h-3.5 text-emerald-600" />
+          <Crosshair className="w-3.5 h-3.5 text-success" />
           <span>My Location</span>
         </button>
       </div>
 
       {/* Place Search Suggestions */}
       {searchResults.length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 shadow-sm max-h-36 overflow-y-auto">
+        <div className="rounded-lg border border-line bg-surface divide-y divide-line shadow-sm max-h-36 overflow-y-auto">
           {searchResults.map((item) => (
             <button
               key={item.place_id}
               type="button"
               onClick={() => handleSelectResult(item)}
-              className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-xs text-slate-700 flex items-start gap-2"
+              className="w-full text-left px-3 py-2 hover:bg-success-soft text-xs text-ink-soft flex items-start gap-2"
             >
-              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+              <MapPin className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
               <span className="line-clamp-2">{item.display_name}</span>
             </button>
           ))}
@@ -317,17 +317,17 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
       )}
 
       {/* Interactive Leaflet Map Canvas */}
-      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+      <div className="relative rounded-xl overflow-hidden border border-line bg-tint">
         <div ref={containerRef} className="w-full h-56 z-0" />
-        <div className="px-3 py-1.5 bg-white/95 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span className="text-slate-600 font-medium">
+        <div className="px-3 py-1.5 bg-surface/95 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="text-ink-soft font-medium">
             Click anywhere on the map or drag the green pin to set exact map location
           </span>
           <a
             href={googleMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-800"
+            className="inline-flex items-center gap-1 font-bold text-success hover:text-success"
           >
             <span>Open in Google Maps</span>
             <ExternalLink className="w-3 h-3" />
@@ -338,7 +338,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
       {/* Paste Google Maps Link Row */}
       <div className="flex gap-1.5">
         <div className="relative flex-1">
-          <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <Link2 className="w-3.5 h-3.5 text-faint absolute left-3 top-2.5" />
           <input
             type="text"
             placeholder="Or paste a Google Maps URL / coordinates (e.g. 6.9038, 79.8631)"
@@ -350,20 +350,20 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({
                 handleParseMapLink();
               }
             }}
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium focus:outline-none focus:ring-2 focus:ring-success-solid/20"
           />
         </div>
         <button
           type="button"
           onClick={handleParseMapLink}
-          className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0"
+          className="px-3 py-1.5 rounded-lg bg-success-soft border border-success-line hover:bg-success-soft text-success text-xs font-bold shrink-0"
         >
           Apply Pin
         </button>
       </div>
 
       {statusNote && (
-        <p className="text-[11px] font-medium text-emerald-700">{statusNote}</p>
+        <p className="text-[11px] font-medium text-success">{statusNote}</p>
       )}
     </div>
   );

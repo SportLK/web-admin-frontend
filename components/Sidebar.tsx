@@ -59,27 +59,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-scrim backdrop-blur-[1px] z-40 lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-white border-r border-[#EAEDF1] flex flex-col justify-between px-4 py-6 select-none transition-transform duration-300 ease-in-out lg:static lg:h-screen lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-surface border-r border-line flex flex-col justify-between px-4 py-6 select-none transition-transform duration-300 ease-in-out lg:static lg:h-screen lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
           isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div className="overflow-y-auto pr-0.5">
           <div className="px-3 mb-4 flex items-center justify-between">
-            <p className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-muted uppercase">
               ADMINISTRATION
             </p>
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                className="lg:hidden p-1 rounded-lg text-faint hover:text-ink hover:bg-tint"
                 title="Close sidebar"
               >
                 <X className="w-4 h-4" />
@@ -102,13 +102,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => onClose?.()}
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13.5px] transition-colors ${
                     isActive
-                      ? 'bg-[#EAF5D4] text-[#0F172A] font-semibold'
-                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F4F6F8] font-medium'
+                      ? 'bg-accent-soft text-ink font-semibold'
+                      : 'text-muted hover:text-ink hover:bg-canvas font-medium'
                   }`}
                 >
                   <Icon
                     className={`w-[17px] h-[17px] shrink-0 ${
-                      isActive ? 'text-[#0F172A]' : 'text-[#64748B]'
+                      isActive ? 'text-ink' : 'text-muted'
                     }`}
                     strokeWidth={isActive ? 2 : 1.75}
                   />
@@ -120,16 +120,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="pt-4">
-          <div className="border border-[#EAEDF1] rounded-lg px-3 py-2.5 bg-white flex items-center justify-between gap-2">
+          <div className="border border-line rounded-lg px-3 py-2.5 bg-surface flex items-center justify-between gap-2">
             <Link href="/settings" className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-full bg-[#E7F3CA] text-[#365314] font-semibold text-xs flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-semibold text-xs flex items-center justify-center shrink-0">
                 {initials}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0F172A] leading-tight truncate">
+                <p className="text-xs font-semibold text-ink leading-tight truncate">
                   {adminName}
                 </p>
-                <p className="text-[11px] text-[#64748B] leading-tight mt-0.5 truncate">
+                <p className="text-[11px] text-muted leading-tight mt-0.5 truncate">
                   Platform administrator
                 </p>
               </div>
@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="text-[#475569] hover:text-[#0F172A] p-1.5 rounded-md hover:bg-[#F3F5F8] transition-colors shrink-0"
+              className="text-ink-soft hover:text-ink p-1.5 rounded-md hover:bg-subtle transition-colors shrink-0"
               title="Sign out"
               aria-label="Sign out"
             >

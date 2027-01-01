@@ -1,11 +1,154 @@
 @import "tailwindcss";
 
+/*
+ * Colours are named for what they do, so a page never needs to know which theme is on.
+ * `data-theme` is set on <html> by the script in lib/theme.ts before the first paint.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-tint: var(--tint);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-strong: var(--strong);
+  --color-strong-hover: var(--strong-hover);
+  --color-on-strong: var(--on-strong);
+  --color-scrim: var(--scrim);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-bright: var(--accent-bright);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+  --color-success-solid: var(--success-solid);
+  --color-success-solid-hover: var(--success-solid-hover);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --color-warning-solid: var(--warning-solid);
+  --color-warning-solid-hover: var(--warning-solid-hover);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f7f8fa;
+  --surface: #ffffff;
+  --subtle: #f8fafc;
+  --tint: #eef2f6;
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #64748b;
+  --faint: #68778d;
+  --line: #e6eaef;
+  --line-strong: #cbd5e1;
+  /* Filled buttons, toasts and dark panels: white text is readable on it in both themes. */
+  --strong: #111a2b;
+  --strong-hover: #1e293b;
+  --on-strong: #ffffff;
+  --scrim: rgb(2 6 23 / 0.45);
+  --accent: #4d7c0f;
+  --accent-soft: #eaf5d4;
+  --accent-bright: #b5d96d;
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
+  --danger-line: #fecdd3;
+  --danger-solid: #e11d48;
+  --danger-solid-hover: #be123c;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-line: #a7f3d0;
+  --success-solid: #047857;
+  --success-solid-hover: #065f46;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-line: #fde68a;
+  --warning-solid: #b45309;
+  --warning-solid-hover: #92400e;
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-line: #bfdbfe;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b0f17;
+  --surface: #131a26;
+  --subtle: #1a2332;
+  --tint: #222d3f;
+  --ink: #f1f5f9;
+  --ink-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --faint: #8290a6;
+  --line: #263143;
+  --line-strong: #3a475c;
+  --strong: #2c3b55;
+  --strong-hover: #384a69;
+  --scrim: rgb(0 0 0 / 0.65);
+  --accent: #a9d86a;
+  --accent-soft: #26351a;
+  --danger: #fb7185;
+  --danger-soft: #37151f;
+  --danger-line: #6b2334;
+  --success: #34d399;
+  --success-soft: #0f2e25;
+  --success-line: #1c5a45;
+  --warning: #fbbf24;
+  --warning-soft: #33260c;
+  --warning-line: #6a4e14;
+  --info: #93c5fd;
+  --info-soft: #172a46;
+  --info-line: #2c4a75;
+}
+
+/* The sign-in page keeps its black and white look in both themes. */
+.theme-mono {
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --subtle: #f5f5f5;
+  --ink: #0a0a0a;
+  --ink-soft: #404040;
+  --muted: #5f5f5f;
+  --faint: #737373;
+  --line: #d4d4d4;
+  --line-strong: #a3a3a3;
+  --strong: #0a0a0a;
+  --strong-hover: #2b2b2b;
+}
+
+[data-theme="dark"] .theme-mono {
+  --canvas: #0a0a0a;
+  --surface: #141414;
+  --subtle: #1f1f1f;
+  --ink: #fafafa;
+  --ink-soft: #d4d4d4;
+  --muted: #a3a3a3;
+  --faint: #8c8c8c;
+  --line: #333333;
+  --line-strong: #525252;
+  --strong: #fafafa;
+  --strong-hover: #d9d9d9;
+  --on-strong: #0a0a0a;
+}
+
 @layer base {
   html,
   body {
     min-height: 100%;
-    background-color: #f7f8fa;
-    color: #0f172a;
+    background-color: var(--canvas);
+    color: var(--ink);
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -16,5 +159,10 @@
 
   button:disabled {
     cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 }
