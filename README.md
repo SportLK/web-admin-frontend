@@ -34,7 +34,7 @@ The button beside the profile switches between light and dark, and the choice is
 
 ### Requirements
 
-- Node.js 20.9 or later and npm
+- Node.js 20.9 to 24 and npm
 - The SportLK backend and an admin account (`npm run admin:create` in the backend). Every page needs a signed-in admin.
 
 Install dependencies:

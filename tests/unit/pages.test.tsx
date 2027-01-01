@@ -12,9 +12,15 @@ const sockets = vi.hoisted(() => {
     handlers.get(event)!.add(cb);
   };
   const off = (event: string, cb: (payload: unknown) => void) => handlers.get(event)?.delete(cb);
-  return { handlers, on, off, emit: (e: string, p: unknown) => handlers.get(e)?.forEach((cb) => cb(p)) };
+  const emit = (e: string, p: unknown) => handlers.get(e)?.forEach((cb) => cb(p));
+  const socket = {
+    on, off, io: { on, off }, active: true,
+    connect: () => { socket.active = true; },
+    disconnect: () => { socket.active = false; },
+  };
+  return { handlers, emit, socket };
 });
-vi.mock('socket.io-client', () => ({ io: () => ({ on: sockets.on, off: sockets.off, io: sockets }) }));
+vi.mock('socket.io-client', () => ({ io: () => sockets.socket }));
 vi.mock('@/app/venues/components/VenueMapPicker', () => ({ VenueMapPicker: () => null }));
 
 import AdminLoginPage from '@/app/login/page';
@@ -255,8 +261,18 @@ describe('matches', () => {
     act(() => sockets.emit('reconnect', 1));
     expect(await screen.findByText('7 : 1')).toBeInTheDocument();
 
+    // A tab in the background does not keep the server running.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(sockets.socket.active).toBe(false);
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(sockets.socket.active).toBe(true);
+    hidden.mockRestore();
+
     unmount();
     expect(sockets.handlers.get('scoreUpdated')?.size).toBe(0);
+    expect(sockets.socket.active).toBe(false);
   });
 });
 

@@ -15,26 +15,40 @@ export interface StatusChangedEvent {
 }
 
 /**
- * One shared connection. Socket.IO keeps retrying on its own; every `on…`
+ * One shared connection, open only while a page listens and the tab is visible.
+ * Socket.IO keeps retrying on its own; every `on…`
  * method returns a function that removes only the listener it added.
  */
 class AdminSocketService {
   private socket: Socket | null = null;
+  private listeners = 0;
 
   private connect(): Socket {
-    this.socket ??= io(WS_URL, {
-      transports: ['websocket'],
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 15000,
-    });
+    if (!this.socket) {
+      this.socket = io(WS_URL, {
+        transports: ['websocket'],
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 15000,
+      });
+      document.addEventListener('visibilitychange', () => this.openOrClose());
+    }
     return this.socket;
+  }
+
+  private openOrClose() {
+    if (this.listeners === 0 || document.hidden) this.socket?.disconnect();
+    else if (!this.socket?.active) this.socket?.connect();
   }
 
   private listen<T>(event: string, callback: (payload: T) => void): () => void {
     const socket = this.connect();
     socket.on(event, callback as (payload: unknown) => void);
+    this.listeners += 1;
+    this.openOrClose();
     return () => {
       socket.off(event, callback as (payload: unknown) => void);
+      this.listeners -= 1;
+      this.openOrClose();
     };
   }
 

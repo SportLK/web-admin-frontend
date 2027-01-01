@@ -22,7 +22,10 @@ export default function MatchesPage() {
     loading,
     reload: fetchMatches,
     setData: setMatches,
-  } = useResource<Match[]>(loadMatches, []);
+  } = useResource<Match[]>(loadMatches, [], {
+    // A live update can be missed while the tab is hidden or the connection is renewed.
+    refreshMs: 30_000,
+  });
   const detailsMatch = matches.find((m) => m.id === detailsMatchId) ?? null;
 
   useEffect(() => {
